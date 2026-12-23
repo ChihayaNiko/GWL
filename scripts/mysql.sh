@@ -30,4 +30,7 @@ fi
 if ! mysqladmin --defaults-file="$dir/admin.cnf" ping --silent >/dev/null 2>&1; then
   "${server[@]}" --daemonize
 fi
-mysql --defaults-file="$dir/admin.cnf" gwl < src/main/resources/schema.sql
+mysql --defaults-file="$dir/admin.cnf" <<'SQL'
+GRANT ALTER, INDEX ON gwl.* TO 'gwl'@'127.0.0.1';
+GRANT ALTER, INDEX ON gwl_test.* TO 'gwl'@'127.0.0.1';
+SQL

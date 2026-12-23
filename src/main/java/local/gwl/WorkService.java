@@ -1,0 +1,78 @@
+package local.gwl;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.boot.*;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import java.io.IOException;
+import java.util.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static local.gwl.Story.*;
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+class WorkService implements ApplicationRunner {
+    private final WorkRepository works;
+    WorkService(WorkRepository works) { this.works=works; }
+
+    @Override @Transactional
+    public void run(ApplicationArguments args) throws IOException {
+        if(!works.empty()) return;
+        for(JsonNode row:decode(new ClassPathResource("demo.json").getContentAsString(UTF_8))) {
+            String story=row.get(1).toString();
+            parse(story);
+            works.insert("demo",row.get(0).asText(),"original",story);
+        }
+    }
+
+    List<Map<String,Object>> list(Identity user) {
+        return works.list(user==null?"":user.principal());
+    }
+
+    @Transactional
+    public byte[] read(long id,boolean download) {
+        byte[] raw=works.read(id).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
+        parse(new String(raw,UTF_8));
+        if(download) works.increment(id);
+        return raw;
+    }
+
+    @Transactional
+    public long publish(Identity user,String file,String rights) {
+        check(Set.of("original","licensed").contains(rights),"请确认版权");
+        parse(file);
+        return works.insert(user.principal(),user.nickname(),rights,file);
+    }
+
+    @Transactional
+    public void update(Identity user,String action,JsonNode o) {
+        JsonNode value=o.get("id");
+        long id=value.longValue();
+        check(value.isIntegralNumber() && value.canConvertToLong() && id>0 && id<1000000000000L,"作品编号无效");
+        String owner=works.lockOwner(id).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
+        switch(action) {
+            case "withdraw" -> {
+                if(!owner.equals(user.principal())) throw new ResponseStatusException(FORBIDDEN,"仅作者可以撤回");
+                works.hide(id);
+            }
+            case "star" -> works.toggle(user.principal(),id);
+            case "report" -> {
+                String reason=o.get("reason").asText();
+                check(Set.of("版权侵权","违规内容","其他").contains(reason),"请选择举报原因");
+                works.report(user.principal(),id,reason,clean(o.get("detail"),500));
+            }
+            default -> throw new IllegalArgumentException("未知操作");
+        }
+    }
+
+    List<Map<String,Object>> reports() { return works.reports(); }
+
+    @Transactional
+    public void moderate(long id,String action) {
+        check(Set.of("remove","dismiss").contains(action),"无效处理方式");
+        long work=works.resolve(id,action).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"没有这条待处理举报"));
+        if(action.equals("remove")) works.hide(work);
+    }
+}

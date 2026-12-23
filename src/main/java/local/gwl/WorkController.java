@@ -1,0 +1,48 @@
+package local.gwl;
+
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import java.io.IOException;
+import java.util.Map;
+
+@RestController
+class WorkController {
+    private final WorkService service;
+    WorkController(WorkService service) { this.service=service; }
+
+    @GetMapping("/list")
+    Map<String,?> list(@AuthenticationPrincipal Identity user) { return Map.of("items",service.list(user)); }
+
+    @GetMapping("/{action:download|preview}/{id}")
+    ResponseEntity<byte[]> read(@PathVariable String action,@PathVariable long id) {
+        boolean download=action.equals("download");
+        var data=service.read(id,download);
+        if(!download) return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(data);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header("Content-Disposition","attachment; filename=\"story-"+id+".gwl\"").body(data);
+    }
+
+    @PostMapping("/publish")
+    Map<String,?> publish(@AuthenticationPrincipal Identity user,HttpServletRequest req) throws IOException {
+        var o=Api.body(req,"file","rights");
+        return Map.of("id",service.publish(user,o.get("file").asText(),o.get("rights").asText()));
+    }
+
+    @PostMapping("/{action:withdraw|star|report}")
+    Map<String,?> update(@PathVariable String action,@AuthenticationPrincipal Identity user,HttpServletRequest req) throws IOException {
+        var o=action.equals("report")?Api.body(req,"id","reason","detail"):Api.body(req,"id");
+        service.update(user,action,o);
+        return Map.of();
+    }
+
+    @GetMapping("/api/reports")
+    Map<String,?> reports() { return Map.of("items",service.reports()); }
+
+    @PostMapping("/api/reports/{id}")
+    Map<String,?> resolve(@PathVariable long id,HttpServletRequest req) throws IOException {
+        service.moderate(id,Api.body(req,"action").get("action").asText());
+        return Map.of();
+    }
+}

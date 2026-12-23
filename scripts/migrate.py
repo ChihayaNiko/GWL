@@ -15,6 +15,7 @@ def literal(value):
     if isinstance(value,str): value=value.encode()
     return "X'"+value.hex()+"'"
 
+mysql(Path("src/main/resources/db/migration/V1__workshop.sql").read_text())
 source=sqlite3.connect('file:community.sqlite?mode=ro',uri=True)
 source.execute('begin')
 if any(mysql(f'SELECT 1 FROM {t} LIMIT 1') for t in tables):
