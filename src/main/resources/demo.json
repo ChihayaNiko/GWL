@@ -1,0 +1,213 @@
+[
+  [
+    "青野",
+    {
+      "format": "gwl",
+      "version": 1,
+      "kind": "story",
+      "title": "潮汐邮局",
+      "mode": "after",
+      "source": {
+        "scene": "海岸线 · 终章之后",
+        "summary": "退潮时，沙滩上出现了一间只寄往昨天的邮局。"
+      },
+      "turns": [
+        {
+          "speaker": "澪",
+          "text": "请问，昨天的信还来得及寄吗？"
+        },
+        {
+          "speaker": "我",
+          "text": "只要你还记得昨天的海是什么颜色。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "我写下了蓝色。信纸慢慢浮起一层浪花。"
+        }
+      ],
+      "cursor": 0
+    }
+  ],
+  [
+    "七月白",
+    {
+      "format": "gwl",
+      "version": 1,
+      "kind": "story",
+      "title": "云端放映室",
+      "mode": "side",
+      "source": {
+        "scene": "旧影院 · 第二幕",
+        "summary": "屋顶的露天影院开场了，今晚的银幕是一整片云。"
+      },
+      "turns": [
+        {
+          "speaker": "澪",
+          "text": "今天放什么？"
+        },
+        {
+          "speaker": "我",
+          "text": "看风把云吹成什么样子吧。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "云里驶出一列火车，车窗后是十二岁的我们。"
+        }
+      ],
+      "cursor": 0
+    }
+  ],
+  [
+    "弥生",
+    {
+      "format": "gwl",
+      "version": 1,
+      "kind": "story",
+      "title": "萤火之森",
+      "mode": "side",
+      "source": {
+        "scene": "林中小径 · 夏夜",
+        "summary": "沿着发光的小径，我又一次走到了那棵老树下。"
+      },
+      "turns": [
+        {
+          "speaker": "澪",
+          "text": "你把灯藏在哪儿了？"
+        },
+        {
+          "speaker": "我",
+          "text": "嘘，等眼睛习惯黑暗。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "树叶间亮起无数盏小灯，像一场倒着下的雨。"
+        }
+      ],
+      "cursor": 0
+    }
+  ],
+  [
+    "青野",
+    {
+      "format": "gwl",
+      "version": 1,
+      "kind": "story",
+      "title": "落日末班车",
+      "mode": "after",
+      "source": {
+        "scene": "西站 · 结局之后",
+        "summary": "毕业十年后，我们又坐上了那趟没有终点的电车。"
+      },
+      "turns": [
+        {
+          "speaker": "澪",
+          "text": "下一站叫什么？"
+        },
+        {
+          "speaker": "我",
+          "text": "站牌已经褪色了。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "她在玻璃的雾气上写下了我们母校的名字。"
+        }
+      ],
+      "cursor": 0
+    }
+  ],
+  [
+    "风间",
+    {
+      "format": "gwl",
+      "version": 1,
+      "kind": "story",
+      "title": "雪落旧山站",
+      "mode": "side",
+      "source": {
+        "scene": "北岭 · 第四幕",
+        "summary": "大雪封山的夜里，废弃的车站响起了报站声。"
+      },
+      "turns": [
+        {
+          "speaker": "澪",
+          "text": "这里还有人等车吗？"
+        },
+        {
+          "speaker": "我",
+          "text": "有啊，每年初雪我都在。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "候车室里多了一杯冒着热气的茶。"
+        }
+      ],
+      "cursor": 0
+    }
+  ],
+  [
+    "七月白",
+    {
+      "format": "gwl",
+      "version": 1,
+      "kind": "story",
+      "title": "花期未满",
+      "mode": "after",
+      "source": {
+        "scene": "庭院 · 尾声",
+        "summary": "春天结束前，我们约好再去看一次那片花田。"
+      },
+      "turns": [
+        {
+          "speaker": "澪",
+          "text": "还差一朵就开齐了。"
+        },
+        {
+          "speaker": "我",
+          "text": "那我们明天再来。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "那朵花一天比一天饱满。我们见了整整一个夏天。"
+        }
+      ],
+      "cursor": 0
+    }
+  ],
+  [
+    "风间",
+    {
+      "format": "gwl",
+      "version": 1,
+      "kind": "story",
+      "title": "星海尽头的灯塔",
+      "mode": "after",
+      "source": {
+        "scene": "远星湾 · 灯塔终章",
+        "summary": "约定的最后一夜，沉寂七年的灯塔再次亮起。你收到了一封来自星海彼岸的信。"
+      },
+      "turns": [
+        {
+          "speaker": "澪",
+          "text": "如果星光也会迟到，你还会等吗？"
+        },
+        {
+          "speaker": "我",
+          "text": "当然。我把灯一直开着呢。"
+        },
+        {
+          "speaker": "旁白",
+          "text": "光束划过海面，远方有颗星星闪了两下。"
+        },
+        {
+          "speaker": "我",
+          "text": "是我们约好的暗号。"
+        },
+        {
+          "speaker": "澪",
+          "text": "欢迎回家。"
+        }
+      ],
+      "cursor": 0
+    }
+  ]
+]

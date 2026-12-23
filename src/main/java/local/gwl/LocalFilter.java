@@ -1,0 +1,30 @@
+package local.gwl;
+
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import java.util.Objects;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+@Component
+class LocalFilter extends OncePerRequestFilter {
+    @Override
+    protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)
+            throws ServletException, IOException {
+        String host="127.0.0.1:"+req.getLocalPort();
+        if (!host.equals(req.getHeader("Host")) || ("POST".equals(req.getMethod()) &&
+                (!("http://"+host).equals(req.getHeader("Origin")) ||
+                 !"application/json".equalsIgnoreCase(Objects.toString(req.getContentType(),"").split(";",2)[0])))) {
+            res.setStatus(403);
+            res.setContentType("application/json");
+            res.getWriter().write("{}");
+            return;
+        }
+        res.setHeader("Cache-Control","no-store");
+        res.setHeader("X-Content-Type-Options","nosniff");
+        res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+        chain.doFilter(req,res);
+    }
+
+}

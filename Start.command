@@ -1,4 +1,12 @@
-#!/bin/zsh
-cd "$(dirname "$0")" || exit 1
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-python3 app.py
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export PATH="$PWD/.local/apache-maven-3.9.9/bin:/opt/homebrew/opt/openjdk@17/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+bash scripts/mysql.sh
+source .local/env
+jar=target/workshop-1.0.0.jar
+if [[ ! -f "$jar" || -n "$(find src pom.xml -newer "$jar" -print -quit)" ]]; then
+  mvn -B package
+fi
+echo "http://127.0.0.1:${GWL_PORT:-8765}"
+exec java -jar "$jar"
