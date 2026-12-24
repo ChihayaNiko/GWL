@@ -64,6 +64,8 @@ onUnmounted(() => {
           :class="{ on: route.name === 'game' || route.name === 'games' }"
           >游戏广场</RouterLink
         >
+        <RouterLink to="/rankings" active-class="on">排行榜</RouterLink>
+        <RouterLink to="/studio" active-class="on">创作者中心</RouterLink>
         <button
           v-for="(label, path) in {
             favorites: '我的收藏',

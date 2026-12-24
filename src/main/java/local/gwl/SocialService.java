@@ -107,7 +107,7 @@ class SocialService {
         long author=lockWork(work);
         boolean liked=db.update("DELETE FROM work_hearts WHERE work=? AND user_id=?",work,user.id())==0;
         if(liked) {
-            db.update("INSERT INTO work_hearts(work,user_id) VALUES(?,?)",work,user.id());
+            db.update("INSERT INTO work_hearts(work,user_id,activity_day) VALUES(?,?,DATE(UTC_TIMESTAMP()+INTERVAL 8 HOUR))",work,user.id());
             inform(user,author,work,"赞了你的作品");
         }
         return Map.of("liked",liked,"hearts",db.queryForObject(

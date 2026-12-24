@@ -51,12 +51,20 @@ class WorkRepository {
         return db.queryForList("SELECT owner FROM works WHERE id=? AND active FOR UPDATE",String.class,id).stream().findFirst();
     }
 
-    void increment(long id) { db.update("UPDATE works SET downloads=downloads+1 WHERE id=?",id); }
+    void recordTraffic(long id,boolean download) {
+        if(download) db.update("UPDATE works SET downloads=downloads+1 WHERE id=?",id);
+        int views=download?0:1, downloads=download?1:0;
+        db.update("""
+                INSERT INTO work_traffic(work,activity_day,previews,downloads)
+                VALUES(?,DATE(UTC_TIMESTAMP()+INTERVAL 8 HOUR),?,?)
+                ON DUPLICATE KEY UPDATE previews=previews+?,downloads=downloads+?
+                """,id,views,downloads,views,downloads);
+    }
     void hide(long id) { db.update("UPDATE works SET active=0 WHERE id=?",id); }
 
     void toggle(String key,long work) {
         if(db.update("DELETE FROM stars WHERE token=? AND work=?",key,work)==0)
-            db.update("INSERT INTO stars VALUES(?,?)",key,work);
+            db.update("INSERT INTO stars(token,work,activity_day) VALUES(?,?,DATE(UTC_TIMESTAMP()+INTERVAL 8 HOUR))",key,work);
     }
 
     void report(String key,long id,String reason,String detail) {

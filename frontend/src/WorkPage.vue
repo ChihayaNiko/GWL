@@ -6,6 +6,7 @@ import { dateText } from "./community";
 import type { Story } from "./story";
 import Landscape from "./Landscape.vue";
 import Discussion from "./Discussion.vue";
+import Suggestions from "./Suggestions.vue";
 import Icon from "./Icon.vue";
 interface Version {
   version: number;
@@ -105,8 +106,7 @@ function count() {
         <div class="line">
           <RouterLink v-if="work.authorId" :to="'/users/' + work.authorId">{{
             work.author
-          }}</RouterLink
-          ><span v-else>{{ work.author }}</span> ·
+          }}</RouterLink><span v-else>{{ work.author }}</span> ·
           {{ (story?.mode || work.mode) === "side" ? "支线剧情" : "后日谈" }} ·
           v{{ version }} ·
           {{
@@ -174,8 +174,7 @@ function count() {
             ><p class="muted">{{ story.source.scene }}</p>
             <div class="turns" :key="version">
               <div class="turn" v-for="(t, i) in story.turns" :key="i">
-                <b>{{ t.speaker }}</b
-                >{{ t.text }}
+                <b>{{ t.speaker }}</b>{{ t.text }}
               </div>
             </div></template
           >
@@ -210,8 +209,7 @@ function count() {
                 :to="{ path: route.path, query: { version: v.version } }"
                 >{{
                   version === v.version ? "正在预览" : "预览此版"
-                }}</RouterLink
-              ><a
+                }}</RouterLink><a
                 :href="'/download/' + id + '?version=' + v.version"
                 download
                 @click="count"
@@ -222,5 +220,6 @@ function count() {
         </section>
       </aside>
     </div>
+    <Suggestions :work-id="id" />
   </template>
 </template>

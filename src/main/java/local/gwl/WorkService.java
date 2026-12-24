@@ -49,7 +49,7 @@ class WorkService implements ApplicationRunner {
         if(version!=null) check(version>0,"版本号必须大于零");
         byte[] raw=(version==null?works.read(id):catalog.historical(id,version)).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
         parse(new String(raw,UTF_8));
-        if(download) works.increment(id);
+        works.recordTraffic(id,download);
         return raw;
     }
 
