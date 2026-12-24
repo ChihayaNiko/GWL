@@ -18,7 +18,9 @@ class WorkService implements ApplicationRunner {
     private final Catalog catalog;
     private final SocialService social;
     private final AdminService admin;
-    WorkService(WorkRepository works,Catalog catalog,SocialService social,AdminService admin) {
+    private final Transfers transfers;
+    WorkService(Transfers transfers,WorkRepository works,Catalog catalog,SocialService social,AdminService admin) {
+        this.transfers=transfers;
         this.works=works;
         this.catalog=catalog;
         this.social=social;
@@ -47,16 +49,25 @@ class WorkService implements ApplicationRunner {
     }
 
     @Transactional
-    public byte[] read(long id,boolean download,Integer version) {
+    public byte[] read(long id,boolean download,Integer version,String key) {
         if(version!=null) check(version>0,"版本号必须大于零");
-        byte[] raw=(version==null?works.read(id):catalog.historical(id,version)).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
+        var receipt=transfers.claim("download",key,id+":"+version);
+        if(receipt.replay()) version=receipt.result().intValue();
+        var snapshot=transfers.snapshot(id,version);
+        byte[] raw=snapshot.bytes();
         parse(new String(raw,UTF_8));
-        works.recordTraffic(id,download);
+        if(!receipt.replay()) {
+            works.lockOwner(id).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
+            works.recordTraffic(id,download);
+            transfers.finish(receipt,snapshot.version());
+        }
         return raw;
     }
 
     @Transactional
-    public long publish(Identity user,JsonNode o) {
+    public long publish(Identity user,JsonNode o,String key) {
+        var receipt=transfers.upload(user,"publish",key,o);
+        if(receipt.replay()) return receipt.result();
         String file=o.get("file").asText(),rights=o.get("rights").asText();
         check(Set.of("original","licensed").contains(rights),"请确认版权");
         String title=parse(file).get("title").asText();
@@ -64,6 +75,7 @@ class WorkService implements ApplicationRunner {
         catalog.create(id,o.path("game").asText("未分类"),o.path("tags").asText(""),title,file,rights,
                 Catalog.note(o.path("note").asText(""),false));
         social.published(user,id,title,false);
+        transfers.finish(receipt,id);
         return id;
     }
 
@@ -79,13 +91,16 @@ class WorkService implements ApplicationRunner {
     }
 
     @Transactional
-    public int append(Identity user,long id,JsonNode o) {
-        own(user,id);
+    public int append(Identity user,long id,JsonNode o,String key) {
+        var receipt=transfers.upload(user,"version:"+id,key,o);
         String file=o.get("file").asText(),rights=o.get("rights").asText();
         check(Set.of("original","licensed").contains(rights),"请确认版权");
         String title=parse(file).get("title").asText();
+        own(user,id);
+        if(receipt.replay()) return receipt.result().intValue();
         int version=catalog.append(id,title,file,rights,Catalog.note(o.get("note").asText(),true));
         social.published(user,id,title,true);
+        transfers.finish(receipt,version);
         return version;
     }
 

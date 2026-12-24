@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from "vue";
+import DanmakuActions from "./DanmakuActions.vue";
+import type { Flagged } from "./danmaku";
 import { api, useWorkshop } from "./store";
 import { dateText } from "./community";
 import { canReview, validReason, outcomes, type Report } from "./management";
@@ -15,6 +17,7 @@ const counts = {
 };
 const tabs = {
   pending: "举报队列",
+  danmaku: "弹幕举报",
   claims: "版权申诉",
   history: "处理记录",
   users: "用户管理",
@@ -97,6 +100,10 @@ const queue = computed(() =>
       matches(r.title, r.id, r.reason, r.detail, r.reporter, r.decision),
   ),
 );
+const flags = ref<Flagged[]>([]);
+const flagged = computed(() =>
+  flags.value.filter((f) => matches(f.nickname, f.reason, f.text, f.user)),
+);
 const records = computed(() =>
   logs.value.filter((l) =>
     matches(l.actor, l.action, l.target, l.reason, actionName(l.action)),
@@ -135,6 +142,7 @@ async function load() {
     works.value = w;
     reports.value = r;
     logs.value = l;
+    if (tab.value === "danmaku") flags.value = await list<Flagged>("danmaku");
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -142,7 +150,10 @@ async function load() {
   }
 }
 watch(() => s.user?.id, load, { immediate: true });
-watch(tab, () => (query.value = ""));
+watch(tab, (value) => {
+  query.value = "";
+  if (value === "danmaku") load();
+});
 async function ask(
   type: Task["type"],
   id: number,
@@ -200,8 +211,7 @@ async function submit() {
       <output v-if="error" role="alert">{{ error }}</output>
       <div v-if="overview" class="stats">
         <div v-for="(label, key) in counts" class="total" :key="key">
-          <span>{{ label }}</span
-          ><b>{{ overview[key] }}</b>
+          <span>{{ label }}</span><b>{{ overview[key] }}</b>
         </div>
       </div>
       <div class="moderation">
@@ -226,6 +236,17 @@ async function submit() {
             />
           </div>
           <p v-if="busy">正在读取…</p>
+          <template v-else-if="tab === 'danmaku'">
+            <section class="review case" v-for="item in flagged" :key="item.id">
+              <b>{{ item.nickname }} · #{{ item.user }}</b>
+              <p>{{ item.text }}</p>
+              <p class="decision">举报理由　{{ item.reason }}</p>
+              <DanmakuActions review :item="item" @done="load" />
+            </section>
+            <div v-if="!flagged.length && !error" class="empty">
+              {{ query ? "暂无匹配记录。" : "当前队列已清空。" }}
+            </div>
+          </template>
           <template v-else-if="tab === 'users'">
             <section class="review case" v-for="m in users" :key="m.id">
               <div class="dash-head">
@@ -308,8 +329,7 @@ async function submit() {
                 {{ rights(r.rights) }}
               </div>
               <p>
-                <b>{{ r.reason }}</b
-                >　{{ r.detail }}
+                <b>{{ r.reason }}</b>　{{ r.detail }}
               </p>
               <p v-if="r.status !== 'pending'">
                 处理理由　{{ r.decision || "未记录" }}

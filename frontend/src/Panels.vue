@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { api, useWorkshop, type Work } from "./store";
 import { readStoryFile, inspect, type Story } from "./story";
 import { tagsText } from "./community";
+import { submissionKey, markDownload } from "./transfer";
 import Icon from "./Icon.vue";
 const props = defineProps<{ name: string; work?: Work }>();
 const emit = defineEmits<{ close: []; open: [name: string, item?: Work] }>();
@@ -69,6 +70,10 @@ async function choose(event: Event) {
           : (e as Error).message;
   }
 }
+const keyFor = submissionKey();
+function upload(path: string, data: object) {
+  return api(path, data, keyFor(data));
+}
 async function submit(action: string) {
   if (busy.value) return;
   busy.value = true;
@@ -108,7 +113,7 @@ async function submit(action: string) {
         break;
       case "publish":
         if (!raw.value || !rights.value) return;
-        await api(action, {
+        await upload(action, {
           file: raw.value,
           rights: rights.value,
           game: game.value,
@@ -125,7 +130,7 @@ async function submit(action: string) {
       case "version":
         if (!raw.value || !rights.value || !note.value)
           throw Error("请选择文件并填写版本说明及权利声明");
-        await api("api/works/" + id + "/versions", {
+        await upload("api/works/" + id + "/versions", {
           file: raw.value,
           rights: rights.value,
           note: note.value,
@@ -160,7 +165,8 @@ async function submit(action: string) {
     busy.value = false;
   }
 }
-function download() {
+function download(event: Event) {
+  markDownload(event);
   window.setTimeout(() => s.reload().catch((e) => s.toast(e.message)), 600);
 }
 </script>

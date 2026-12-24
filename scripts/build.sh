@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export PATH="$PWD/.local/apache-maven-3.9.9/bin:/opt/homebrew/opt/openjdk@17/bin:/opt/homebrew/bin:/usr/local/bin:$PATH:/Applications/ChatGPT.app/Contents/Resources"
+export PATH="$PWD/.local/apache-maven-3.9.9/bin:/opt/homebrew/opt/openjdk@21/bin:/usr/local/opt/openjdk@21/bin:/opt/homebrew/bin:/usr/local/bin:$PATH:/Applications/ChatGPT.app/Contents/Resources"
+source scripts/java21.sh
 if command -v npm >/dev/null; then
   npm_cmd=(npm)
 elif [[ -f .local/npm/bin/npm-cli.js ]]; then

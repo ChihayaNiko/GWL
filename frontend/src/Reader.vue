@@ -2,6 +2,9 @@
 import { ref, onMounted, nextTick, onUnmounted } from "vue";
 import { api } from "./store";
 import { readerPosition } from "./management";
+import Danmaku from "./Danmaku.vue";
+import { markDownload } from "./transfer";
+import type { Story } from "./story";
 import Landscape from "./Landscape.vue";
 interface Compatibility {
   compatible: boolean;
@@ -17,7 +20,11 @@ interface Playback {
   cursor: number;
   turns: { speaker: string; text: string }[];
 }
-const props = defineProps<{ workId: number; version: number }>();
+const props = defineProps<{
+  workId: number;
+  version: number;
+  preview: Story;
+}>();
 defineEmits<{ download: [] }>();
 const base = "api/works/" + props.workId;
 const info = ref<Compatibility>(),
@@ -37,6 +44,21 @@ onMounted(async () => {
   }
 });
 onUnmounted(() => dialog.value?.close());
+const browser = ref(false);
+async function preview(line = 0) {
+  if (busy.value) return;
+  browser.value = true;
+  position.value = line;
+  story.value = {
+    title: props.preview.title,
+    turns: props.preview.turns,
+    version: props.version,
+    cursor: line,
+  };
+  await nextTick();
+  dialog.value?.showModal();
+}
+defineExpose({ preview });
 async function open() {
   if (busy.value || !info.value?.compatible) return;
   busy.value = true;
@@ -47,6 +69,7 @@ async function open() {
     });
     if (!response.turns.length) throw Error("客户端未返回可读对白");
     position.value = readerPosition(response.cursor, response.turns.length);
+    browser.value = false;
     story.value = response;
     await nextTick();
     dialog.value?.showModal();
@@ -73,8 +96,7 @@ function step(amount: number) {
         <div class="line" v-if="info">
           <span class="state" :class="{ pending: !info.compatible }">{{
             info.compatible ? "协议兼容" : "不兼容"
-          }}</span
-          >GWL v{{ info.storyVersion }} · {{ info.lines }} 条对白 ·
+          }}</span>GWL v{{ info.storyVersion }} · {{ info.lines }} 条对白 ·
           {{ info.bytes.toLocaleString() }} 字节
         </div>
       </div>
@@ -95,20 +117,25 @@ function step(amount: number) {
     <details ref="manual">
       <summary>手动下载与打开</summary>
       <p>
-        下载 v{{ version }} 的 .gwl 文件，启动本机
-        GalWithoutLimit，在「随身剧情 · GWL」中点击「打开 .gwl 文件」，选中下载的文件后点击「只读回放」。客户端未启动时，也可直接阅读下方剧情预览。
+        下载 v{{ version }} 的 .gwl 文件，启动本机 GalWithoutLimit，在「随身剧情
+        · GWL」中点击「打开 .gwl
+        文件」，选中下载的文件后点击「只读回放」。客户端未启动时，也可直接阅读下方剧情预览。
       </p>
       <a
         class="secondary"
         :href="'/download/' + workId + '?version=' + version"
         download
-        @click="$emit('download')"
+        @click="
+          markDownload($event);
+          $emit('download');
+        "
         >下载 v{{ version }} .gwl</a
       >
     </details>
   </section>
   <dialog
     ref="dialog"
+    @close="story = undefined"
     class="player"
     aria-labelledby="reader-title"
     @keydown.left.prevent="step(-1)"
@@ -116,13 +143,17 @@ function step(amount: number) {
   >
     <template v-if="story"
       ><div class="reader-art"><Landscape :id="workId" /></div>
+      <Danmaku :work-id="workId" :version="version" :line="position" />
       <div class="reading">
         <div class="dash-head">
           <h3 id="reader-title">{{ story.title }} · v{{ story.version }}</h3>
-          <button class="secondary" @click="dialog?.close()">关闭回放</button>
+          <button class="secondary" @click="dialog?.close()">
+            {{ browser ? "关闭预览" : "关闭回放" }}
+          </button>
         </div>
         <p class="muted">
-          只读回放 · {{ position + 1 }} / {{ story.turns.length }}
+          {{ browser ? "网页预览" : "只读回放" }} · {{ position + 1 }} /
+          {{ story.turns.length }}
         </p>
         <progress :value="position + 1" :max="story.turns.length" />
         <div class="utterance" aria-live="polite" :key="position">

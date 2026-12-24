@@ -7,6 +7,7 @@ import type { Story } from "./story";
 import Landscape from "./Landscape.vue";
 import Discussion from "./Discussion.vue";
 import Suggestions from "./Suggestions.vue";
+import { markDownload } from "./transfer";
 import Reader from "./Reader.vue";
 import Subscriptions from "./Subscriptions.vue";
 import Icon from "./Icon.vue";
@@ -17,6 +18,7 @@ interface Version {
   note: string;
   createdAt: string;
 }
+const reader = ref<InstanceType<typeof Reader>>();
 const emit = defineEmits<{ open: [name: string, item?: Work] }>();
 const s = useWorkshop(),
   route = useRoute(),
@@ -133,7 +135,10 @@ function count() {
             class="primary"
             :href="'/download/' + id + '?version=' + version"
             download
-            @click="count"
+            @click="
+              markDownload($event);
+              count();
+            "
             ><Icon name="down" />下载 .gwl</a
           >
           <button
@@ -170,6 +175,8 @@ function count() {
       </div>
     </section>
     <Reader
+      ref="reader"
+      :preview="story"
       v-if="version && story"
       :key="version"
       :work-id="id"
@@ -179,18 +186,29 @@ function count() {
     <div class="columns">
       <div>
         <section class="review">
-          <h3>
-            剧情预览
-            <span class="muted" v-if="story"
-              >· {{ story.turns.length }} 条对白</span
-            >
-          </h3>
+          <div class="dash-head">
+            <h3>
+              剧情预览
+              <span class="muted" v-if="story"
+                >· {{ story.turns.length }} 条对白</span
+              >
+            </h3>
+            <button v-if="story" class="secondary" @click="reader?.preview()">
+              逐句预览
+            </button>
+          </div>
           <template v-if="story"
             ><p class="muted">{{ story.source.scene }}</p>
             <div class="turns" :key="version">
-              <div class="turn" v-for="(t, i) in story.turns" :key="i">
+              <button
+                class="turn"
+                v-for="(t, i) in story.turns"
+                :key="i"
+                @click="reader?.preview(i)"
+                title="从本句预览"
+              >
                 <b>{{ t.speaker }}</b>{{ t.text }}
-              </div>
+              </button>
             </div></template
           >
           <p v-else>{{ error || "正在读取剧情…" }}</p>
@@ -227,7 +245,10 @@ function count() {
                 }}</RouterLink><a
                 :href="'/download/' + id + '?version=' + v.version"
                 download
-                @click="count"
+                @click="
+                  markDownload($event);
+                  count();
+                "
                 >下载 v{{ v.version }}</a
               >
             </div>
@@ -238,3 +259,16 @@ function count() {
     <Suggestions :work-id="id" />
   </template>
 </template>
+
+<style scoped>
+button.turn {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+button.turn:hover {
+  background: #ece9ff;
+}
+</style>

@@ -1,6 +1,13 @@
-# GWL 创意工坊 · V0.8 本地版
+# GWL 创意工坊 · V0.9 本地版
 
 玩家在本机运行游戏，工坊负责分享无素材的剧情。网站只监听 127.0.0.1，不扫描游戏目录，也不会自动上传文件。
+
+## V0.9 弹幕与传输幂等
+
+- 在作品详情点击「逐句预览」，或在已连接的游戏客户端只读回放中查看弹幕。访客可看，登录后可发。支持本句记录、速度和透明度调节。管理员可在后台查看弹幕举报。
+- 发布作品、上传新版本和下载计数支持请求标识。相同操作重试复用结果，主动重新下载单独计数。旧客户端不带标识时维持原行为。
+- 本机已准备项目内 Kafka 时，Start.command 自动启用弹幕。新环境可用 Homebrew 安装 redis、kafka 后运行 `GWL_LIVE=1 ./Start.command`。仅运行普通工坊可用 `GWL_LIVE=0 ./Start.command`。
+- 参考 [三实例实验、实测与面试问答](docs/live.md)。本机实验没有公网入口，测试库和主库使用不同 Kafka 主题与 Redis 键前缀。
 
 ## V0.7 与 V0.8
 
@@ -11,7 +18,7 @@
 
 ## 启动
 
-macOS 需要 JDK 17、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过 Homebrew 安装。双击 Start.command 或在项目根目录执行 `./Start.command`，打开 http://127.0.0.1:8765 。首次构建联网下载依赖，日常使用无需联网。脚本在源码更新后重新构建。按 Ctrl+C 停止网站。数据库单独运行，在 Apple Silicon Mac 上用以下命令停止。
+macOS 需要 JDK 21、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过 Homebrew 安装。双击 Start.command 或在项目根目录执行 `./Start.command`，打开 http://127.0.0.1:8765 。首次构建联网下载依赖，日常使用无需联网。脚本在源码更新后重新构建。按 Ctrl+C 停止网站。数据库单独运行，在 Apple Silicon Mac 上用以下命令停止。
 
 ```bash
 /opt/homebrew/opt/mysql@8.4/bin/mysqladmin --defaults-file="$PWD/.local/admin.cnf" shutdown
@@ -21,7 +28,7 @@ macOS 需要 JDK 17、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过
 
 ## 从旧版升级
 
-- 先备份数据库，停止旧服务。旧 MySQL 表会自动登记为 Flyway V1，在此基础上依次执行 V2 至 V7。空库会按顺序建表并生成 7 篇虚构短篇。请勿将应用指向其他项目的数据库。
+- 先备份数据库，停止旧服务。旧 MySQL 表会自动登记为 Flyway V1，在此基础上依次执行 V2 至 V9。空库会按顺序建表并生成 7 篇虚构短篇。请勿将应用指向其他项目的数据库。
 - 如需保留原游客作品和收藏，请在原浏览器保留 Cookie，点击「登录」→「注册账号」，先注册再操作。注册会一次性认领该浏览器旧记录。直接登录会替换旧 Cookie，不会合并数据。缺失旧 Cookie 时无法自动认领。
 - 仍使用 SQLite 的旧用户仅在首次创建 MySQL 空库后、启动网站前执行 `bash scripts/mysql.sh` 及 `python3 scripts/migrate.py`。导入器只读打开 community.sqlite，迁移后逐字段核对。非空目标会拒绝覆盖。日常运行不依赖 Python。
 
@@ -59,7 +66,7 @@ macOS 需要 JDK 17、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过
 - `bash scripts/build.sh` 运行前端测试、类型检查、Vite 构建、Java 测试并打包。仅执行 Maven 不会重新编译前端。
 - 开发时启动本机后端，再在 frontend 下执行 `npm run dev`。生产构建与前端开发环境都使用相对 API 路径。
 - 集成测试在独立终端执行 `GWL_DB=gwl_test GWL_PORT=8766 ./Start.command`，再执行 `python3 scripts/smoke.py` 、`python3 scripts/legacy_test.py`、`python3 scripts/v05_test.py`、`python3 scripts/v06_test.py`、`python3 scripts/period_test.py` 和 `python3 scripts/v08_test.py`。脚本写入合成测试数据，验证权限、会话、文件往返、审核与旧身份认领。测试和主站请使用不同浏览器配置文件，同域不同端口共享 Cookie。
-- 如已有独立本机 MySQL，先准备空 utf8mb4 库和具备读写、CREATE、REFERENCES、ALTER、INDEX 权限的专用账号。设置 GWL_MYSQL_PORT、GWL_DB、GWL_USER、GWL_PASSWORD 后执行 `bash scripts/build.sh` 及 `java -jar target/workshop-0.8.0.jar`。配套管理脚本只操作默认本机实例。
+- 如已有独立本机 MySQL，先准备空 utf8mb4 库和具备读写、CREATE、REFERENCES、ALTER、INDEX 权限的专用账号。设置 GWL_MYSQL_PORT、GWL_DB、GWL_USER、GWL_PASSWORD 后执行 `bash scripts/build.sh` 及 `java -jar target/workshop-0.9.0.jar`。配套管理脚本只操作默认本机实例。
 
 ## 本地采用的 GWL v1 子集
 

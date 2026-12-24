@@ -6,19 +6,27 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.util.Map;
+import java.util.Collections;
 
 @RestController
 class WorkController {
     private final WorkService service;
     WorkController(WorkService service) { this.service=service; }
 
+    private String key(HttpServletRequest req,boolean download) {
+        var headers=Collections.list(req.getHeaders("Idempotency-Key"));
+        var ids=download?req.getParameterValues("requestId"):null;
+        Story.check(headers.size()<=1 && (ids==null || ids.length==1 && headers.isEmpty()),"请仅提供一个请求标识");
+        return ids!=null?ids[0]:headers.stream().findFirst().orElse(null);
+    }
+
     @GetMapping("/list")
     Map<String,?> list(@AuthenticationPrincipal Identity user) { return Map.of("items",service.list(user)); }
 
     @GetMapping("/{action:download|preview}/{id}")
-    ResponseEntity<byte[]> read(@PathVariable String action,@PathVariable long id,@RequestParam(required=false) Integer version) {
+    ResponseEntity<byte[]> read(@PathVariable String action,@PathVariable long id,@RequestParam(required=false) Integer version,HttpServletRequest req) {
         boolean download=action.equals("download");
-        var data=service.read(id,download,version);
+        var data=service.read(id,download,version,download?key(req,true):null);
         if(!download) return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(data);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header("Content-Disposition","attachment; filename=\"story-"+id+".gwl\"").body(data);
@@ -27,7 +35,7 @@ class WorkController {
     @PostMapping("/publish")
     Map<String,?> publish(@AuthenticationPrincipal Identity user,HttpServletRequest req) throws IOException {
         var o=Api.body(req,"file","rights","game","tags","note");
-        return Map.of("id",service.publish(user,o));
+        return Map.of("id",service.publish(user,o,key(req,false)));
     }
 
     @GetMapping("/api/games")
@@ -38,7 +46,7 @@ class WorkController {
 
     @PostMapping("/api/works/{id}/versions")
     Map<String,?> version(@PathVariable long id,@AuthenticationPrincipal Identity user,HttpServletRequest req) throws IOException {
-        return Map.of("version",service.append(user,id,Api.body(req,"file","rights","note")));
+        return Map.of("version",service.append(user,id,Api.body(req,"file","rights","note"),key(req,false)));
     }
 
     @PostMapping("/api/works/{id}/edit")

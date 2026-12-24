@@ -48,11 +48,11 @@ class SecurityRules {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/admin/**","/api/reports","/api/reports/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET,"/","/assets/**","/api/me","/api/rankings","/api/recommendations","/api/users/*","/api/games",
-                                "/api/works/*/compatibility","/api/users/*/social","/api/works/*/versions","/api/works/*/comments","/list","/preview/*","/download/*").permitAll()
+                                "/ws/danmaku/*/*","/api/works/*/danmaku","/api/works/*/compatibility","/api/users/*/social","/api/works/*/versions","/api/works/*/comments","/list","/preview/*","/download/*").permitAll()
                         .requestMatchers(HttpMethod.POST,"/api/works/*/client","/api/login","/api/register").permitAll()
                         .requestMatchers(HttpMethod.POST,"/publish","/withdraw","/star","/report","/api/logout","/api/password","/api/profile").authenticated()
                         .requestMatchers(HttpMethod.GET,"/api/my-reports","/api/subscriptions","/api/following","/api/notifications","/api/studio").authenticated()
-                        .requestMatchers(HttpMethod.POST,"/api/works/*/subscription","/api/works/*/edit","/api/works/*/versions",
+                        .requestMatchers(HttpMethod.POST,"/api/works/*/danmaku","/api/danmaku/*/*","/api/works/*/subscription","/api/works/*/edit","/api/works/*/versions",
                                 "/api/works/*/comments","/api/works/*/like","/api/comments/*/delete",
                                 "/api/users/*/follow","/api/notifications/read").authenticated()
                         .anyRequest().denyAll())

@@ -26,7 +26,7 @@ class Api {
                 keys=new String[]{"action","version"};
             Story.fields(node,keys);
             for(String key:keys)
-                if(!key.equals("id") && !key.equals("parentId") && !key.equals("version")) Story.check(node.get(key).isTextual(),"请使用文本字段");
+                if(!key.equals("id") && !key.equals("parentId") && !key.equals("version") && !key.equals("line")) Story.check(node.get(key).isTextual(),"请使用文本字段");
             return node;
         } catch(CharacterCodingException e) { throw new IllegalArgumentException("请使用 UTF-8"); }
     }

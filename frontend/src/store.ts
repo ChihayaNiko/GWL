@@ -40,13 +40,20 @@ export interface User {
   avatar: string;
   role: "USER" | "ADMIN";
 }
-export async function api<T>(path: string, data?: object): Promise<T> {
+export async function api<T>(
+  path: string,
+  data?: object,
+  key?: string,
+): Promise<T> {
   const r = await fetch(
     "/" + path,
     data
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(key ? { "Idempotency-Key": key } : {}),
+          },
           body: JSON.stringify(data),
         }
       : {},
