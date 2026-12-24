@@ -69,6 +69,8 @@ class DanmakuSocketsTest {
         assertEquals(1,batch.at("/items/0/seq").asInt());
         assertEquals(31,mapper.readTree(next()).at("/items/0/seq").asInt());
         assertEquals("x",mapper.readTree(next()).path("deleted").asText());
+        sockets.broadcast("3:1","{\"refresh\":0}");
+        assertEquals(0,mapper.readTree(next()).get("refresh").intValue());
         verify(rooms).online("3:1");
         sockets.handleMessage(session,new TextMessage("reject"));
         sockets.afterConnectionClosed(session,CloseStatus.NORMAL);

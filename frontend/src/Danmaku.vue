@@ -18,8 +18,12 @@ const enabled = ref(false),
   busy = ref(false),
   feedback = ref(""),
   failed = ref(false);
-const latest = computed(() => items.value.slice(-3));
+const silent = new Set<string>();
+const latest = computed(() =>
+  items.value.filter((item) => !silent.has(item.id)).slice(-3),
+);
 let socket: WebSocket | undefined,
+  refresh: number | undefined,
   retry: number | undefined,
   stopped = false,
   attempt = 0,
@@ -33,7 +37,7 @@ function remove(id: string) {
   deleted.add(id);
   merge();
 }
-async function load() {
+async function load(quiet = false) {
   const n = ++request;
   try {
     const result = await api<{ enabled: boolean; items: Message[] }>(
@@ -46,6 +50,11 @@ async function load() {
     if (!enabled.value) {
       socket?.close();
       return;
+    }
+    if (quiet) {
+      const current = new Set(items.value.map((item) => item.id));
+      for (const item of result.items)
+        if (!current.has(item.id)) silent.add(item.id);
     }
     merge(result.items);
     if (!socket && retry === undefined) connect();
@@ -90,6 +99,13 @@ function connect() {
         return;
       }
       if (typeof data?.online === "number") online.value = data.online;
+      if (data?.refresh === props.line && refresh === undefined) {
+        const line = props.line;
+        refresh = window.setTimeout(() => {
+          refresh = undefined;
+          if (!stopped && props.line === line) load(true);
+        }, 350);
+      }
       if (data?.deleted) remove(data.deleted);
       if (Array.isArray(data?.items)) merge(data.items);
     };
@@ -101,6 +117,9 @@ watch(
   () => props.line,
   () => {
     items.value = [];
+    clearTimeout(refresh);
+    refresh = undefined;
+    silent.clear();
     draft.value = "";
     feedback.value = "";
     if (!disabled) load();
@@ -110,6 +129,7 @@ watch(
 onUnmounted(() => {
   stopped = true;
   clearTimeout(retry);
+  clearTimeout(refresh);
   socket?.close();
 });
 let pending:
@@ -213,7 +233,7 @@ async function send() {
           : "")
       }}
     </div>
-    <button v-if="failed" @click="load">记录加载失败，点击重试</button>
+    <button v-if="failed" @click="load()">记录加载失败，点击重试</button>
     <div v-if="history" class="records">
       <div v-if="!items.length">这一句还没有弹幕</div>
       <article v-for="item in [...items].reverse()" :key="item.id">

@@ -2,14 +2,12 @@ package local.gwl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.kafka.clients.admin.NewTopic;
-import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.*;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.DefaultErrorHandler;
@@ -30,8 +28,16 @@ class StreamConfig {
     @Bean NewTopic accepted(@Value("${gwl.live.topic}") String topic) {
         return TopicBuilder.name(topic).partitions(6).replicas(1).build();
     }
+    @Bean NewTopic deadLetters(@Value("${gwl.live.topic}") String topic) {
+        return TopicBuilder.name(topic+".dead").partitions(3).replicas(1)
+                .config("retention.ms","604800000").build();
+    }
+    // Application failures are isolated by DanmakuDelivery. Never acknowledge failed
+    // quarantine writes, including a database outage in the dead-letter consumer.
     @Bean DefaultErrorHandler retryBatch() {
-        return new DefaultErrorHandler(new FixedBackOff(1000,FixedBackOff.UNLIMITED_ATTEMPTS));
+        return new DefaultErrorHandler((record,error)->{
+            throw new IllegalStateException("未隔离的消息不能跳过",error);
+        },new FixedBackOff(1000,FixedBackOff.UNLIMITED_ATTEMPTS));
     }
 }
 
@@ -114,29 +120,6 @@ class DanmakuPipeline {
         throw new ResponseStatusException(SERVICE_UNAVAILABLE,"弹幕还在处理中，请稍后重试");
     }
 
-    @KafkaListener(topics="${gwl.live.topic}",groupId="${gwl.live.topic}.history")
-    void history(List<ConsumerRecord<String,String>> batch) throws java.io.IOException {
-        List<Object[]> rows=new ArrayList<>();
-        for(var record:batch) {
-            var b=json.readValue(record.value(),Bullet.class);
-            String[] room=record.key().split(":");
-            rows.add(new Object[]{b.id(),Long.parseLong(room[0]),Integer.parseInt(room[1]),b.line(),
-                    b.seq(),b.user(),b.nickname(),b.text()});
-        }
-        db.batchUpdate("""
-            INSERT INTO danmaku(id,work,version_no,line_no,room_seq,user_id,nickname,body)
-            VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id
-            """,rows);
-    }
-
-    @KafkaListener(topics="${gwl.live.topic}",groupId="${gwl.live.topic}.broadcast")
-    void broadcast(List<ConsumerRecord<String,String>> batch) {
-        redis.executePipelined((RedisCallback<Object>) connection->{
-            for(var record:batch) connection.publish(rooms.channel(record.key()).getBytes(StandardCharsets.UTF_8),
-                    record.value().getBytes(StandardCharsets.UTF_8));
-            return null;
-        });
-    }
     void remove(String room,String id) {
         redis.convertAndSend(rooms.channel(room),"{\"deleted\":\""+id+"\"}");
     }

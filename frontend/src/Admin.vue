@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from "vue";
+import DeadLetters from "./DeadLetters.vue";
 import DanmakuActions from "./DanmakuActions.vue";
 import type { Flagged } from "./danmaku";
 import { api, useWorkshop } from "./store";
@@ -18,6 +19,7 @@ const counts = {
 const tabs = {
   pending: "举报队列",
   danmaku: "弹幕举报",
+  failures: "弹幕补偿",
   claims: "版权申诉",
   history: "处理记录",
   users: "用户管理",
@@ -111,6 +113,8 @@ const records = computed(() =>
 );
 const byId = computed(() => new Map(works.value.map((w) => [w.id, w])));
 function actionName(name: string) {
+  if (name === "dead-retry") return "重试弹幕补偿";
+  if (name === "dead-discard") return "关闭弹幕补偿";
   return Object.hasOwn(actions, name)
     ? actions[name as keyof typeof actions]
     : name;
@@ -236,6 +240,7 @@ async function submit() {
             />
           </div>
           <p v-if="busy">正在读取…</p>
+          <DeadLetters v-else-if="tab === 'failures'" :query="query" />
           <template v-else-if="tab === 'danmaku'">
             <section class="review case" v-for="item in flagged" :key="item.id">
               <b>{{ item.nickname }} · #{{ item.user }}</b>

@@ -229,7 +229,7 @@ class DanmakuSockets extends AbstractWebSocketHandler implements WebSocketConfig
                     }
                     JsonNode item = queue.take();
                     if (item == WAKE) continue;
-                    if (item.has("deleted")) {
+                    if (item.has("deleted") || item.has("refresh")) {
                         send(item);
                         continue;
                     }
@@ -237,14 +237,14 @@ class DanmakuSockets extends AbstractWebSocketHandler implements WebSocketConfig
                     List<JsonNode> batch = new ArrayList<>();
                     batch.add(item);
                     // Preserve moderation event order even across batch boundaries.
-                    JsonNode deletion = null;
+                    JsonNode control = null;
                     while (batch.size() < batchSize) {
                         long left = deadline-System.nanoTime();
                         if (left <= 0) break;
                         var next = queue.poll(left,NANOSECONDS);
                         if (next == null || next == WAKE) break;
-                        if (next.has("deleted")) {
-                            deletion = next;
+                        if (next.has("deleted") || next.has("refresh")) {
+                            control = next;
                             break;
                         }
                         batch.add(next);
@@ -252,7 +252,7 @@ class DanmakuSockets extends AbstractWebSocketHandler implements WebSocketConfig
                     shown = room.online;
                     send(Map.of("items",batch,"online",shown));
                     sentItems.add(batch.size());
-                    if (deletion != null) send(deletion);
+                    if (control != null) send(control);
                 }
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
