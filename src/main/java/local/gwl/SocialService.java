@@ -155,8 +155,12 @@ class SocialService {
         String message=author.nickname()+(update?"更新了":"发布了")+"《"+title+"》";
         db.update("""
                 INSERT INTO notifications(recipient,actor,work,body)
-                SELECT follower,author,?,? FROM user_follows WHERE author=? AND follower<>author
-                """,workId,message,author.id());
+                SELECT audience.uid,?,?,? FROM (
+                    SELECT follower AS uid FROM user_follows WHERE author=?
+                    UNION
+                    SELECT user_id AS uid FROM work_subscriptions WHERE work=? AND ?
+                ) audience WHERE audience.uid<>?
+                """,author.id(),workId,message,author.id(),workId,update,author.id());
     }
 
     List<Map<String,Object>> notifications(Identity user) {

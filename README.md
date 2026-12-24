@@ -1,6 +1,13 @@
-# GWL 创意工坊 · V0.6 本地版
+# GWL 创意工坊 · V0.8 本地版
 
 玩家在本机运行游戏，工坊负责分享无素材的剧情。网站只监听 127.0.0.1，不扫描游戏目录，也不会自动上传文件。
+
+## V0.7 与 V0.8
+
+- 管理员从「更多」进入后台，处理已发布作品、举报与版权申诉，可封禁账号并撤销会话。作者撤回的作品保留撤回状态。举报人可在「我的举报」跟踪处理进度。
+- 登录后可以订阅单篇作品，在订阅页查看更新。关注作者和订阅作品重叠时只发一次通知。
+- 作品页按所选版本检查兼容性。只有点击「调用本机客户端」才向运行工坊的电脑上的 127.0.0.1:4173 发送该版本剧情，通过后在工坊只读回放。不会导入存档或自动同步。客户端未启动时可以下载后手动打开。
+- 详见 [管理与客户端接口](docs/v08.md)。
 
 ## 启动
 
@@ -14,7 +21,7 @@ macOS 需要 JDK 17、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过
 
 ## 从旧版升级
 
-- 先备份数据库，停止旧服务。旧 MySQL 表会自动登记为 Flyway V1，在此基础上依次执行 V2 至 V5。空库会按顺序建表并生成 7 篇虚构短篇。请勿将应用指向其他项目的数据库。
+- 先备份数据库，停止旧服务。旧 MySQL 表会自动登记为 Flyway V1，在此基础上依次执行 V2 至 V7。空库会按顺序建表并生成 7 篇虚构短篇。请勿将应用指向其他项目的数据库。
 - 如需保留原游客作品和收藏，请在原浏览器保留 Cookie，点击「登录」→「注册账号」，先注册再操作。注册会一次性认领该浏览器旧记录。直接登录会替换旧 Cookie，不会合并数据。缺失旧 Cookie 时无法自动认领。
 - 仍使用 SQLite 的旧用户仅在首次创建 MySQL 空库后、启动网站前执行 `bash scripts/mysql.sh` 及 `python3 scripts/migrate.py`。导入器只读打开 community.sqlite，迁移后逐字段核对。非空目标会拒绝覆盖。日常运行不依赖 Python。
 
@@ -42,7 +49,7 @@ macOS 需要 JDK 17、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过
 
 - 访客可检索、预览、下载和查看作者主页。登录后可手动选择 example.gwl，确认原创或授权并发布，署名来自当前账号。支持收藏、举报、撤回自己的作品。点击作者进入其公开主页，示例作者按名称筛选。
 - 邮箱用于本地登录，不公开展示，不发送邮件。邮箱和昵称分别唯一。请用测试邮箱和独立密码。点击右上角头像编辑昵称、头像和简介，或修改密码、退出。密码至少 10 个字符且不超过 72 个 UTF-8 字节，使用 BCrypt 保存。会话最长 30 天，登录凭据仅以摘要存库，改密使其余会话失效。
-- 注册默认是普通用户。管理员需由本机维护者授权。个人主页地址 `#/users/12` 的数字是账号 ID。在项目根目录执行 `scripts/admin.sh grant 12` 授权，或 `scripts/admin.sh revoke 12` 取消，替换为目标 ID。刷新页面后管理员可进入「审核」，预览、下架或驳回。仍可用 `scripts/admin.sh reports`、`scripts/admin.sh remove 1`、`scripts/admin.sh dismiss 1` 处理举报，后两条使用举报编号。
+- 注册默认是普通用户。管理员需由本机维护者授权。个人主页地址 `#/users/12` 的数字是账号 ID。在项目根目录执行 `scripts/admin.sh grant 12` 授权，或 `scripts/admin.sh revoke 12` 取消，替换为目标 ID。刷新页面后管理员可通过「更多」进入「管理后台」，预览、下架或驳回。仍可用 `scripts/admin.sh reports`、`scripts/admin.sh remove 1`、`scripts/admin.sh dismiss 1` 处理举报，后两条使用举报编号。
 - 下架和撤回立即停止展示和新下载，不能追回已有副本。版权与授权仍需人工判断。未接入邮箱验证、忘记密码邮件、生产限流或公网 HTTPS，当前配置仅供本机。
 
 ## 开发与测试
@@ -51,12 +58,12 @@ macOS 需要 JDK 17、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过
 
 - `bash scripts/build.sh` 运行前端测试、类型检查、Vite 构建、Java 测试并打包。仅执行 Maven 不会重新编译前端。
 - 开发时启动本机后端，再在 frontend 下执行 `npm run dev`。生产构建与前端开发环境都使用相对 API 路径。
-- 集成测试在独立终端执行 `GWL_DB=gwl_test GWL_PORT=8766 ./Start.command`，再执行 `python3 scripts/smoke.py` 、`python3 scripts/legacy_test.py`、`python3 scripts/v05_test.py`、`python3 scripts/v06_test.py` 和 `python3 scripts/period_test.py`。脚本写入合成测试数据，验证权限、会话、文件往返、审核与旧身份认领。测试和主站请使用不同浏览器配置文件，同域不同端口共享 Cookie。
-- 如已有独立本机 MySQL，先准备空 utf8mb4 库和具备读写、CREATE、REFERENCES、ALTER、INDEX 权限的专用账号。设置 GWL_MYSQL_PORT、GWL_DB、GWL_USER、GWL_PASSWORD 后执行 `bash scripts/build.sh` 及 `java -jar target/workshop-0.6.0.jar`。配套管理脚本只操作默认本机实例。
+- 集成测试在独立终端执行 `GWL_DB=gwl_test GWL_PORT=8766 ./Start.command`，再执行 `python3 scripts/smoke.py` 、`python3 scripts/legacy_test.py`、`python3 scripts/v05_test.py`、`python3 scripts/v06_test.py`、`python3 scripts/period_test.py` 和 `python3 scripts/v08_test.py`。脚本写入合成测试数据，验证权限、会话、文件往返、审核与旧身份认领。测试和主站请使用不同浏览器配置文件，同域不同端口共享 Cookie。
+- 如已有独立本机 MySQL，先准备空 utf8mb4 库和具备读写、CREATE、REFERENCES、ALTER、INDEX 权限的专用账号。设置 GWL_MYSQL_PORT、GWL_DB、GWL_USER、GWL_PASSWORD 后执行 `bash scripts/build.sh` 及 `java -jar target/workshop-0.8.0.jar`。配套管理脚本只操作默认本机实例。
 
 ## 本地采用的 GWL v1 子集
 
-参见 example.gwl。文件名在选择时要求 .gwl。UTF-8 无 BOM，最多 1 MiB。只允许以下字段，拒绝重复键、额外字段及类型不符。
+参见 example.gwl。文件名在选择时要求 .gwl。UTF-8 无 BOM，最多 1 MiB。浏览器也能读取客户端导出的 GZIP 文件（压缩包最多 4 MiB，解压后最多 1 MiB），仅提交解压后的剧情 JSON。只允许以下字段，拒绝重复键、额外字段及类型不符。
 
 - format 固定 gwl，version 为整数 1，kind 仅 story，拒绝私人 save。title 最多 80 字。mode 使用 side 或 after。
 - source 暂定为 scene（场景定位，160 字）和 summary（摘要，500 字）。

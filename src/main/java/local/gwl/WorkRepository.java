@@ -60,7 +60,7 @@ class WorkRepository {
                 ON DUPLICATE KEY UPDATE previews=previews+?,downloads=downloads+?
                 """,id,views,downloads,views,downloads);
     }
-    void hide(long id) { db.update("UPDATE works SET active=0 WHERE id=?",id); }
+    void hide(long id) { db.update("UPDATE works SET active=0,removed=0,moderation_reason='' WHERE id=?",id); }
 
     void toggle(String key,long work) {
         if(db.update("DELETE FROM stars WHERE token=? AND work=?",key,work)==0)
@@ -68,21 +68,9 @@ class WorkRepository {
     }
 
     void report(String key,long id,String reason,String detail) {
-        db.update("INSERT INTO reports(work,token,reason,detail) VALUES(?,?,?,?)",id,key,reason,detail);
-    }
-
-    List<Map<String,Object>> reports() {
-        return db.query("""
-                SELECT r.id,r.work,w.story,r.reason,r.detail,r.status
-                FROM reports r JOIN works w ON w.id=r.work ORDER BY r.id DESC
-                """,(rs,n)->Map.of("id",rs.getLong("id"),"work",rs.getLong("work"),
-                "title",Story.parse(new String(rs.getBytes("story"),UTF_8)).get("title").asText(),
-                "reason",rs.getString("reason"),"detail",rs.getString("detail"),"status",rs.getString("status")));
-    }
-
-    Optional<Long> resolve(long id,String action) {
-        var row=db.queryForList("SELECT work FROM reports WHERE id=? AND status='pending' FOR UPDATE",Long.class,id).stream().findFirst();
-        if(row.isPresent()) db.update("UPDATE reports SET status=? WHERE id=?",action,id);
-        return row;
+        db.update("""
+                INSERT INTO reports(work,token,reason,detail,created_at,reported_version)
+                SELECT work,?,?,?,CURRENT_TIMESTAMP(6),current_version FROM work_catalog WHERE work=?
+                """,key,reason,detail,id);
     }
 }

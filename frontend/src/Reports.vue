@@ -1,84 +1,76 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { api, useWorkshop, type Work } from "./store";
-interface Report {
-  id: number;
-  work: number;
-  title: string;
-  reason: string;
-  detail: string;
-  status: string;
-}
-const emit = defineEmits<{ open: [name: string, work?: Work] }>();
+import { ref, watch } from "vue";
+import { api, useWorkshop } from "./store";
+import { dateText } from "./community";
+import { outcomes, type Report } from "./management";
+defineEmits<{ open: [name: string] }>();
 const s = useWorkshop(),
-  reports = ref<Report[]>([]),
-  busy = ref(false),
-  error = ref("");
+  items = ref<Report[]>([]),
+  error = ref(""),
+  busy = ref(false);
 async function load() {
-  if (s.user?.role !== "ADMIN") return;
-  try {
-    reports.value = (await api<{ items: Report[] }>("api/reports")).items;
-  } catch (e) {
-    error.value = (e as Error).message;
-  }
-}
-onMounted(load);
-async function resolve(r: Report, action: "remove" | "dismiss") {
-  if (
-    !confirm(
-      action === "remove"
-        ? "确认下架《" + r.title + "》？"
-        : "确认驳回此举报？",
-    )
-  )
-    return;
-  busy.value = true;
+  items.value = [];
   error.value = "";
+  const id = s.user?.id;
+  if (!id) return;
+  busy.value = true;
   try {
-    await api("api/reports/" + r.id, { action });
-    await load();
-    await s.reload();
+    const result = await api<{ items: Report[] }>("api/my-reports");
+    if (id === s.user?.id) items.value = result.items;
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
     busy.value = false;
   }
 }
+watch(() => s.user?.id, load, { immediate: true });
 </script>
 <template>
-  <h2>举报审核</h2>
-  <p v-if="s.user?.role !== 'ADMIN'">仅管理员可访问。</p>
-  <template v-else
-    ><output role="alert">{{ error }}</output>
-    <p v-if="!reports.length && !error">暂无举报。</p>
-    <section class="review" v-for="r in reports" :key="r.id">
-      <h3>{{ r.title }}</h3>
-      <p>{{ r.reason }} · {{ r.detail }}</p>
-      <div v-if="r.status === 'pending'" class="actions">
-        <button
-          v-if="s.items.some((a) => a.id === r.work)"
-          @click="
-            emit(
-              'open',
-              'preview',
-              s.items.find((a) => a.id === r.work),
-            )
-          "
-        >
-          预览作品
-        </button>
-        <button
-          class="secondary"
-          :disabled="busy"
-          @click="resolve(r, 'dismiss')"
-        >
-          驳回举报
-        </button>
-        <button class="primary" :disabled="busy" @click="resolve(r, 'remove')">
-          下架作品
-        </button>
+  <div class="dashboard">
+    <div class="dash-head">
+      <h2>我的举报</h2>
+      <button v-if="s.user" class="secondary" :disabled="busy" @click="load">
+        刷新记录
+      </button>
+    </div>
+    <div v-if="!s.user" class="empty">
+      登录后查看举报和版权申诉进度<button
+        class="primary"
+        @click="$emit('open', 'login')"
+      >
+        登录
+      </button>
+    </div>
+    <p v-else-if="error" role="alert">{{ error }}</p>
+    <p v-else-if="busy">正在读取记录…</p>
+    <div v-else-if="!items.length" class="empty">
+      暂无举报记录。你可以在作品详情中提交举报或版权申诉。
+    </div>
+    <section v-else v-for="r in items" :key="r.id" class="review case">
+      <div class="dash-head">
+        <h3>{{ r.title }}</h3>
+        <span class="state" :class="{ pending: r.status === 'pending' }">{{
+          outcomes[r.status]
+        }}</span>
       </div>
-      <span v-else>{{ r.status === "remove" ? "已下架" : "已驳回" }}</span>
+      <p class="muted">
+        {{ r.reason }} ·
+        {{ r.createdAt ? dateText(r.createdAt) : "历史记录" }} · #{{ r.id }}
+      </p>
+      <p v-if="r.version">
+        举报时 v{{ r.version }} ·
+        {{
+          r.rights === "original"
+            ? "原创声明"
+            : r.rights === "licensed"
+              ? "已获授权声明"
+              : "未记录版权声明"
+        }}
+      </p>
+      <p>{{ r.detail }}</p>
+      <div class="decision" v-if="r.status !== 'pending'">
+        处理理由　{{ r.decision || "未记录" }}
+      </div>
     </section>
-  </template>
+  </div>
 </template>

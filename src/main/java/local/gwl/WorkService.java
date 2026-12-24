@@ -17,10 +17,12 @@ class WorkService implements ApplicationRunner {
     private final WorkRepository works;
     private final Catalog catalog;
     private final SocialService social;
-    WorkService(WorkRepository works,Catalog catalog,SocialService social) {
+    private final AdminService admin;
+    WorkService(WorkRepository works,Catalog catalog,SocialService social,AdminService admin) {
         this.works=works;
         this.catalog=catalog;
         this.social=social;
+        this.admin=admin;
     }
 
     @Override @Transactional
@@ -116,12 +118,12 @@ class WorkService implements ApplicationRunner {
         }
     }
 
-    List<Map<String,Object>> reports() { return works.reports(); }
+    List<Map<String,Object>> reports() { return admin.reports(null); }
 
-    @Transactional
     public void moderate(long id,String action) {
-        check(Set.of("remove","dismiss").contains(action),"无效处理方式");
-        long work=works.resolve(id,action).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"没有这条待处理举报"));
-        if(action.equals("remove")) works.hide(work);
+        var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if(auth==null || !(auth.getPrincipal() instanceof Identity actor))
+            throw new ResponseStatusException(UNAUTHORIZED,"请先登录");
+        admin.report(actor,id,action,action.equals("remove")?"旧版审核入口确认下架":"旧版审核入口驳回举报");
     }
 }

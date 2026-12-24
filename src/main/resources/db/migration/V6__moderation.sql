@@ -1,0 +1,24 @@
+ALTER TABLE users
+ ADD COLUMN banned BOOLEAN NOT NULL DEFAULT FALSE,
+ ADD COLUMN ban_reason VARCHAR(300) NOT NULL DEFAULT '';
+
+-- Inactive legacy rows have no proof of a reversible moderator action.
+ALTER TABLE works
+ ADD COLUMN removed BOOLEAN NOT NULL DEFAULT FALSE,
+ ADD COLUMN moderation_reason VARCHAR(300) NOT NULL DEFAULT '',
+ ADD CONSTRAINT removed_is_inactive CHECK (NOT removed OR NOT active);
+
+ALTER TABLE reports
+ ADD COLUMN decision VARCHAR(300) NOT NULL DEFAULT '',
+ ADD COLUMN created_at TIMESTAMP(6) NULL DEFAULT NULL,
+ ADD COLUMN reported_version INT NULL,
+ ADD INDEX moderation_queue(status,reason);
+
+CREATE TABLE admin_logs (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ actor VARCHAR(64) NOT NULL,
+ action VARCHAR(32) NOT NULL,
+ target VARCHAR(64) NOT NULL,
+ reason VARCHAR(300) NOT NULL,
+ created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

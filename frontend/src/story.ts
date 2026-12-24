@@ -57,3 +57,38 @@ export function inspect(raw: string): Story {
     throw Error("cursor 超出对白范围");
   return s;
 }
+
+// Only the explicitly selected file is decoded. The server accepts plain v1 JSON.
+export async function readStoryFile(file: File): Promise<string> {
+  const limit = 1024 * 1024;
+  if (!/\.gwl$/i.test(file.name) || file.size > 4 * limit)
+    throw Error("请选择不超过 4 MiB 的 .gwl 文件");
+  const prefix = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+  const gzip = prefix[0] === 31 && prefix[1] === 139;
+  if (gzip && typeof DecompressionStream === "undefined")
+    throw Error("当前浏览器不支持 GZIP，请使用未压缩的分享剧情");
+  const stream = gzip
+    ? file.stream().pipeThrough(new DecompressionStream("gzip"))
+    : file.stream();
+  const reader = stream.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  let size = 0, raw = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        throw Error("分享剧情解压后最多 1 MiB");
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    return raw + decoder.decode();
+  } catch (e) {
+    if (e instanceof TypeError) throw Error("请检查 UTF-8 编码或压缩文件是否完整");
+    throw e;
+  } finally {
+    reader.releaseLock();
+  }
+}

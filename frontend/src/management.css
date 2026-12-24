@@ -1,0 +1,241 @@
+.more-nav {
+  position: relative;
+  height: 100%;
+  z-index: 6;
+}
+.more-nav summary {
+  list-style: none;
+  cursor: pointer;
+  font-weight: 550;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  align-items: center;
+  height: 100%;
+  position: relative;
+}
+.more-nav summary::-webkit-details-marker {
+  display: none;
+}
+.more-nav summary:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  order: 2;
+  margin-top: -4px;
+}
+.more-nav[open] summary {
+  color: #6554cf;
+}
+.more-nav > div {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 160px;
+  border: 1px solid #e8e8f3;
+  background: white;
+  padding: 8px;
+  box-shadow: 0 16px 40px #2724451c;
+  border-radius: 14px;
+}
+.more-nav > div > * {
+  height: 44px;
+  width: 100%;
+  border-radius: 9px;
+}
+.more-nav > div > *:hover,
+.more-nav > div > *:focus-visible {
+  background: #f1efff;
+}
+.admin .stats {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 20px 0 30px;
+}
+.admin .stats .total:first-child {
+  background: #6853e7;
+  color: white;
+}
+.admin .stats .total:first-child b {
+  color: white;
+}
+.moderation {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 24px;
+}
+.admin-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: start;
+  background: white;
+  border: 1px solid #e9eaf2;
+  padding: 10px;
+  border-radius: 16px;
+}
+.admin-tabs button {
+  padding: 12px 16px;
+  border-radius: 9px;
+  justify-content: start;
+  color: #656a83;
+}
+.admin-tabs button[aria-pressed="true"] {
+  background: #efecff;
+  color: #604acb;
+}
+.moderation input {
+  border: 1px solid #e3e5ed;
+  border-radius: 10px;
+  background: white;
+  padding: 10px 14px;
+  max-width: 100%;
+}
+.moderation input:focus {
+  outline: 2px solid #b1a9e8;
+}
+.review.case {
+  margin: 14px 0;
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+.case .dash-head a {
+  font-size: 17px;
+  color: #262c46;
+}
+.case .dash-head + .secondary {
+  margin-top: 18px;
+}
+.case p,
+.decision {
+  white-space: pre-wrap;
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  background: #eeecff;
+  color: #634bde;
+  font-size: 13px;
+  border-radius: 9px;
+  padding: 4px 10px;
+}
+.state.pending {
+  color: #975511;
+  background: #fff1d8;
+}
+.decision {
+  border-left: 3px solid #9181ea;
+  background: #f6f5fc;
+  padding: 12px 14px;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #525774;
+}
+.invalid {
+  color: #ba3345;
+}
+.subscribe {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.subscribe button,
+.subscribe a {
+  padding: 0;
+  color: #604bce;
+}
+.review.integration {
+  margin: 22px 0 0;
+}
+.integration h3 {
+  margin-bottom: 9px;
+}
+.integration .line {
+  flex-wrap: wrap;
+}
+.integration summary {
+  cursor: pointer;
+  color: #6551d7;
+  font-size: 14px;
+  font-weight: 600;
+}
+.integration output {
+  display: block;
+  margin: 10px 0;
+}
+.integration a {
+  width: fit-content;
+}
+.integration details p {
+  font-size: 14px;
+  line-height: 1.8;
+}
+.player {
+  width: min(720px, 94%);
+  padding: 0;
+}
+.reader-art {
+  height: min(28vh, 220px);
+  position: relative;
+}
+.reader-art canvas {
+  position: absolute;
+  inset: 0;
+}
+.reading {
+  padding: 24px;
+}
+.reading progress {
+  width: 100%;
+  height: 7px;
+  display: block;
+  accent-color: #7058f1;
+}
+.utterance {
+  padding: 20px 0;
+  min-height: 126px;
+  max-height: 32vh;
+  overflow: auto;
+}
+.utterance b {
+  color: #6956ce;
+}
+.utterance p {
+  font-size: 18px;
+  margin: 8px 0;
+  line-height: 1.85;
+  white-space: pre-wrap;
+}
+@media (max-width: 800px) {
+  .admin .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 18px;
+  }
+  .moderation {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .admin-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 6px;
+  }
+  .admin-tabs button {
+    justify-content: center;
+    padding: 9px 2px;
+    font-size: 14px;
+  }
+  .review.case,
+  .review.integration,
+  .reading {
+    padding: 16px;
+  }
+  .moderation input {
+    width: min(195px, 100%);
+  }
+  .reader-art {
+    height: 18vh;
+  }
+}

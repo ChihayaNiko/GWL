@@ -22,9 +22,11 @@ class Api {
         try {
             var node=Story.decode(UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString());
             if(publish && node.size()==2) keys=new String[]{"file","rights"};
+            if(req.getRequestURI().endsWith("/subscription") && "read".equals(node.path("action").asText()))
+                keys=new String[]{"action","version"};
             Story.fields(node,keys);
             for(String key:keys)
-                if(!key.equals("id") && !key.equals("parentId")) Story.check(node.get(key).isTextual(),"请使用文本字段");
+                if(!key.equals("id") && !key.equals("parentId") && !key.equals("version")) Story.check(node.get(key).isTextual(),"请使用文本字段");
             return node;
         } catch(CharacterCodingException e) { throw new IllegalArgumentException("请使用 UTF-8"); }
     }

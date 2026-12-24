@@ -7,6 +7,8 @@ import type { Story } from "./story";
 import Landscape from "./Landscape.vue";
 import Discussion from "./Discussion.vue";
 import Suggestions from "./Suggestions.vue";
+import Reader from "./Reader.vue";
+import Subscriptions from "./Subscriptions.vue";
 import Icon from "./Icon.vue";
 interface Version {
   version: number;
@@ -153,6 +155,12 @@ function count() {
             {{ work.starred ? "★ 取消收藏" : "☆ 收藏" }} {{ work.likes }}
           </button>
         </div>
+        <Subscriptions
+          v-if="!work.mine"
+          :work-id="id"
+          :version="version"
+          @open="emit('open', $event)"
+        />
         <div class="line links">
           {{ work.downloads }} 次下载<button @click="share">复制链接</button
           ><button @click="emit('open', 'report', work)">
@@ -161,6 +169,13 @@ function count() {
         </div>
       </div>
     </section>
+    <Reader
+      v-if="version && story"
+      :key="version"
+      :work-id="id"
+      :version="version"
+      @download="count"
+    />
     <div class="columns">
       <div>
         <section class="review">

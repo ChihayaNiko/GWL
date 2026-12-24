@@ -4,6 +4,8 @@ import { createRouter, createWebHashHistory } from "vue-router";
 import { useWorkshop } from "./store";
 import App from "./App.vue";
 import Library from "./Library.vue";
+import Admin from "./Admin.vue";
+import Subscriptions from "./Subscriptions.vue";
 import Reports from "./Reports.vue";
 import Games from "./Games.vue";
 import WorkPage from "./WorkPage.vue";
@@ -13,6 +15,7 @@ import Studio from "./Studio.vue";
 import "./style.css";
 import "./community.css";
 import "./insights.css";
+import "./management.css";
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
@@ -27,7 +30,10 @@ const router = createRouter({
     { path: "/favorites", name: "favorites", component: Library },
     { path: "/mine", name: "mine", component: Library },
     { path: "/users/:id(\\d+)", name: "author", component: Library },
-    { path: "/reports", name: "reports", component: Reports },
+    { path: "/reports", redirect: "/admin" },
+    { path: "/admin", name: "admin", component: Admin },
+    { path: "/my-reports", name: "my-reports", component: Reports },
+    { path: "/subscriptions", name: "subscriptions", component: Subscriptions },
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],
   scrollBehavior: () => ({ top: 0 }),

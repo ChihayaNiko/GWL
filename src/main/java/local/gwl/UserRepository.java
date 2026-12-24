@@ -16,7 +16,7 @@ class UserRepository {
     Optional<Identity> authenticated(String digest) {
         return db.query("""
             SELECT u.* FROM login_sessions s JOIN users u ON u.id=s.user_id
-            WHERE s.digest=? AND s.expires_at>CURRENT_TIMESTAMP
+            WHERE s.digest=? AND NOT u.banned AND s.expires_at>CURRENT_TIMESTAMP
             """,USER,digest).stream().findFirst();
     }
 
@@ -24,11 +24,11 @@ class UserRepository {
         return db.query("SELECT * FROM users WHERE id=?",USER,id).stream().findFirst();
     }
 
-    record Credentials(long id,String hash) {}
+    record Credentials(long id,String hash,boolean banned) {}
 
     Optional<Credentials> credentials(String email) {
-        return db.query("SELECT id,password_hash FROM users WHERE email=? FOR UPDATE",
-                (rs,n)->new Credentials(rs.getLong(1),rs.getString(2)),email).stream().findFirst();
+        return db.query("SELECT id,password_hash,banned FROM users WHERE email=? FOR UPDATE",
+                (rs,n)->new Credentials(rs.getLong(1),rs.getString(2),rs.getBoolean(3)),email).stream().findFirst();
     }
 
     long create(String email,String name,String hash,String key,String legacy) {

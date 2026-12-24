@@ -2,7 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, useWorkshop, type Work } from "./store";
-import { inspect, type Story } from "./story";
+import { readStoryFile, inspect, type Story } from "./story";
 import { tagsText } from "./community";
 import Icon from "./Icon.vue";
 const props = defineProps<{ name: string; work?: Work }>();
@@ -56,14 +56,8 @@ async function choose(event: Event) {
   error.value = "";
   if (!f) return;
   try {
-    if (!/\.gwl$/i.test(f.name) || f.size > 1048576)
-      throw Error("请选择 1 MiB 以内的 .gwl 文件");
-    const data = await f.arrayBuffer();
+    const text = await readStoryFile(f);
     if (f !== input.files?.[0]) return;
-    const text = new TextDecoder("utf-8", {
-      fatal: true,
-      ignoreBOM: true,
-    }).decode(data);
     story.value = inspect(text);
     raw.value = text;
   } catch (e) {
@@ -268,8 +262,9 @@ function download() {
             "
           />
           <p>
-            以「{{ s.user?.nickname }}」署名。仅接收无素材的 .gwl v1 剧情，最大
-            1 MiB。选择后仅在浏览器读取，确认发布时才提交至本机工坊。
+            以「{{ s.user?.nickname }}」署名。仅接收无素材的 .gwl v1 剧情。JSON
+            最大 1 MiB，gzip 文件最大 4 MiB，解压后也须符合 JSON
+            上限。选择后仅在浏览器读取，确认发布时才提交至本机工坊。
           </p>
           <input
             required
@@ -289,7 +284,10 @@ function download() {
           </select>
         </template>
         <template v-if="name === 'report'">
-          <p>{{ work?.title }}</p>
+          <p>{{ work?.title }} · 当前版本 v{{ work?.version }}</p>
+          <p class="muted">
+            如涉及历史版本，请在说明中注明版本号。提交后可在「我的举报」查看进度。
+          </p>
           <select aria-label="举报原因" v-model="reason">
             <option>版权侵权</option>
             <option>违规内容</option>

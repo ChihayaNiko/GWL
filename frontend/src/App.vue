@@ -8,11 +8,19 @@ import Panels from "./Panels.vue";
 const s = useWorkshop(),
   route = useRoute(),
   router = useRouter();
+const menu = ref<HTMLDetailsElement>();
+function closeMenu() {
+  if (menu.value) menu.value.open = false;
+}
+function outside(e: Event) {
+  if (!menu.value?.contains(e.target as Node)) closeMenu();
+}
 const panel = ref(""),
   work = ref<Work>(),
   ready = ref(false),
   error = ref("");
 function open(name: string, item?: Work) {
+  closeMenu();
   work.value = item;
   panel.value =
     !s.user &&
@@ -24,7 +32,10 @@ function open(name: string, item?: Work) {
 }
 watch(
   () => route.path,
-  () => (panel.value = ""),
+  () => {
+    panel.value = "";
+    closeMenu();
+  },
 );
 async function start() {
   error.value = "";
@@ -43,10 +54,12 @@ function refreshInbox() {
 let poll: number;
 onMounted(() => {
   start();
+  document.addEventListener("click", outside);
   poll = window.setInterval(refreshInbox, 60000);
   window.addEventListener("focus", refreshInbox);
 });
 onUnmounted(() => {
+  document.removeEventListener("click", outside);
   window.clearInterval(poll);
   window.removeEventListener("focus", refreshInbox);
 });
@@ -69,8 +82,7 @@ onUnmounted(() => {
         <button
           v-for="(label, path) in {
             favorites: '我的收藏',
-            mine: '我的发布',
-            following: '我的关注',
+            subscriptions: '我的订阅',
             notifications: '通知',
           }"
           :key="path"
@@ -84,12 +96,48 @@ onUnmounted(() => {
             >{{ s.notices.filter((n) => !n.seen).length }}</span
           >
         </button>
-        <RouterLink
-          v-if="s.user?.role === 'ADMIN'"
-          to="/reports"
-          active-class="on"
-          >审核</RouterLink
+        <details
+          class="more-nav"
+          ref="menu"
+          @keydown.esc="closeMenu"
+          @focusout="
+            $event.relatedTarget &&
+            !menu?.contains($event.relatedTarget as Node) &&
+            closeMenu()
+          "
         >
+          <summary
+            :class="{
+              on: ['mine', 'following', 'my-reports', 'admin'].includes(
+                String(route.name),
+              ),
+            }"
+          >
+            更多
+          </summary>
+          <div>
+            <button
+              v-for="(label, path) in {
+                mine: '我的发布',
+                following: '我的关注',
+                'my-reports': '我的举报',
+              }"
+              :key="path"
+              @click="
+                closeMenu();
+                s.user ? router.push('/' + path) : open('login');
+              "
+            >
+              {{ label }}
+            </button>
+            <RouterLink
+              v-if="s.user?.role === 'ADMIN'"
+              to="/admin"
+              @click="closeMenu"
+              >管理后台</RouterLink
+            >
+          </div>
+        </details>
       </nav>
       <button id="add" class="primary" @click="open('publish')">
         <Icon name="plus" />发布作品

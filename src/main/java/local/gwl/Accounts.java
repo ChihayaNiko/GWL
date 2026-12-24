@@ -75,6 +75,7 @@ class Accounts {
         boolean valid=password.getBytes(UTF_8).length<=72 && UTF_8.newEncoder().canEncode(password)
                 && encoder.matches(password,credentials.map(UserRepository.Credentials::hash).orElse(dummy));
         if(!valid || credentials.isEmpty()) throw new ResponseStatusException(UNAUTHORIZED,"邮箱或密码有误");
+        if(credentials.get().banned()) throw new ResponseStatusException(FORBIDDEN,"此账号已被封禁");
         return credentials.get().id();
     }
 
