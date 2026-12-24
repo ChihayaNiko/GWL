@@ -7,11 +7,20 @@ import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.util.Map;
 import java.util.Collections;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 class WorkController {
     private final WorkService service;
-    WorkController(WorkService service) { this.service=service; }
+    private final Semaphore reads;
+    WorkController(WorkService service,@Value("${gwl.traffic.concurrency:4}") int slots) {
+        if(slots<1) throw new IllegalArgumentException("gwl.traffic.concurrency must be positive");
+        this.service=service;
+        this.reads=new Semaphore(slots,true);
+    }
 
     private String key(HttpServletRequest req,boolean download) {
         var headers=Collections.list(req.getHeaders("Idempotency-Key"));
@@ -26,7 +35,18 @@ class WorkController {
     @GetMapping("/{action:download|preview}/{id}")
     ResponseEntity<byte[]> read(@PathVariable String action,@PathVariable long id,@RequestParam(required=false) Integer version,HttpServletRequest req) {
         boolean download=action.equals("download");
-        var data=service.read(id,download,version,download?key(req,true):null);
+        String requestId=download?key(req,true):null;
+        // Queue fairly before borrowing a connection, leaving capacity for unrelated transactions.
+        try {
+            if(!reads.tryAcquire(3,TimeUnit.SECONDS))
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"下载繁忙，请稍后重试");
+        } catch(InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"请求已中断");
+        }
+        byte[] data;
+        try { data=service.read(id,download,version,requestId); }
+        finally { reads.release(); }
         if(!download) return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(data);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header("Content-Disposition","attachment; filename=\"story-"+id+".gwl\"").body(data);

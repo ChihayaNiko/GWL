@@ -24,8 +24,9 @@ class DiscoveryRepository {
               (EXISTS(SELECT 1 FROM stars WHERE work=w.id AND token=?) OR
                EXISTS(SELECT 1 FROM work_hearts WHERE work=w.id AND user_id=?)),
               EXISTS(SELECT 1 FROM user_follows WHERE follower=? AND author=u.id),
-              (SELECT COALESCE(SUM(previews),0) FROM work_traffic WHERE work=w.id),
-              w.downloads,
+              (SELECT COALESCE(SUM(previews),0) FROM work_traffic WHERE work=w.id)
+                + (SELECT COALESCE(SUM(previews),0) FROM traffic_shards WHERE work=w.id),
+              w.downloads + (SELECT COALESCE(SUM(downloads),0) FROM traffic_shards WHERE work=w.id),
               (SELECT COUNT(*) FROM work_hearts WHERE work=w.id),
               (SELECT COUNT(*) FROM stars WHERE work=w.id),
               (SELECT COUNT(*) FROM work_comments WHERE work=w.id)
@@ -57,6 +58,9 @@ class DiscoveryRepository {
           SELECT work,activity_day AS d,previews,downloads,0 AS hearts,0 AS stars,0 AS comments
             FROM work_traffic WHERE activity_day BETWEEN ? AND ?
           UNION ALL
+          SELECT work,activity_day,previews,downloads,0,0,0
+            FROM traffic_shards WHERE activity_day BETWEEN ? AND ?
+          UNION ALL
           SELECT work,activity_day,0,0,1,0,0 FROM work_hearts WHERE activity_day BETWEEN ? AND ?
           UNION ALL
           SELECT work,activity_day,0,0,0,1,0 FROM stars WHERE activity_day BETWEEN ? AND ?
@@ -76,7 +80,7 @@ class DiscoveryRepository {
                 FROM activity a JOIN works w ON w.id=a.work JOIN work_catalog c ON c.work=a.work
                 WHERE w.active
                 """;
-        var args=new ArrayList<Object>(List.of(start,end,start,end,start,end,
+        var args=new ArrayList<Object>(List.of(start,end,start,end,start,end,start,end,
                 start.toEpochDay()*86400-28800,(end.toEpochDay()+1)*86400-28800));
         if(daily) { sql+=" AND w.owner=?"; args.add(owner); }
         if(work!=null) { sql+=" AND w.id=?"; args.add(work); }

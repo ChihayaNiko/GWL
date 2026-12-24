@@ -49,12 +49,12 @@ class Transfers {
             db.update("UPDATE transfer_receipts SET result_id=? WHERE key_hash=UNHEX(?)",result,receipt.hash());
     }
 
-    // Immutable snapshots can be fetched and validated before locking a popular work.
+    // Share the visibility lock between readers. Withdrawal still needs exclusive access.
     Snapshot snapshot(long id,Integer version) {
         return db.query("""
             SELECT v.version_no,v.story FROM work_catalog c JOIN works w ON w.id=c.work
             JOIN work_versions v ON v.work=c.work AND v.version_no=COALESCE(?,c.current_version)
-            WHERE c.work=? AND w.active
+            WHERE c.work=? AND w.active FOR SHARE OF w
             """,(rs,n)->new Snapshot(rs.getInt(1),rs.getBytes(2)),version,id)
             .stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND));
     }

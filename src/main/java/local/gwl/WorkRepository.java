@@ -20,7 +20,9 @@ class WorkRepository {
 
     List<Map<String,Object>> list(String key) {
         return db.query("""
-            SELECT w.*,g.id AS gameId,g.name AS game,c.current_version AS version,
+            SELECT w.id,w.owner,w.rights,w.story,
+            w.downloads + (SELECT COALESCE(SUM(downloads),0) FROM traffic_shards WHERE work=w.id) AS downloads,
+            g.id AS gameId,g.name AS game,c.current_version AS version,
             (SELECT GROUP_CONCAT(tag ORDER BY position_no SEPARATOR ',') FROM work_tags WHERE work=w.id) AS tags,
             u.id AS authorId,COALESCE(u.nickname,w.author) AS displayName,
             (SELECT COUNT(*) FROM stars WHERE work=w.id) AS likes,
@@ -52,14 +54,17 @@ class WorkRepository {
     }
 
     void recordTraffic(long id,boolean download) {
-        if(download) db.update("UPDATE works SET downloads=downloads+1 WHERE id=?",id);
+        // Only the first successful request reaches this point, in the same transaction as its receipt.
+        // A physical connection serializes its own transactions. Map nearby connection IDs
+        // to distinct stripes across nodes, keeping the number of rows per day bounded.
         int views=download?0:1, downloads=download?1:0;
         db.update("""
-                INSERT INTO work_traffic(work,activity_day,previews,downloads)
-                VALUES(?,DATE(UTC_TIMESTAMP()+INTERVAL 8 HOUR),?,?)
+                INSERT INTO traffic_shards(work,activity_day,bucket,previews,downloads)
+                VALUES(?,DATE(UTC_TIMESTAMP()+INTERVAL 8 HOUR),MOD(CONNECTION_ID(),64),?,?)
                 ON DUPLICATE KEY UPDATE previews=previews+?,downloads=downloads+?
                 """,id,views,downloads,views,downloads);
     }
+
     void hide(long id) { db.update("UPDATE works SET active=0,removed=0,moderation_reason='' WHERE id=?",id); }
 
     void toggle(String key,long work) {

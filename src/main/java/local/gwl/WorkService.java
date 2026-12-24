@@ -57,7 +57,6 @@ class WorkService implements ApplicationRunner {
         byte[] raw=snapshot.bytes();
         parse(new String(raw,UTF_8));
         if(!receipt.replay()) {
-            works.lockOwner(id).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
             works.recordTraffic(id,download);
             transfers.finish(receipt,snapshot.version());
         }
