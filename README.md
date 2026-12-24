@@ -2,6 +2,12 @@
 
 玩家在本机运行游戏，工坊负责分享无素材的剧情。网站只监听 127.0.0.1，不扫描游戏目录，也不会自动上传文件。
 
+## 剧情多级缓存
+
+- 预览、下载、兼容性检查和客户端回放共用 Caffeine 与 Redis。MySQL 负责在架状态、版本与内容摘要校验，下载回执和计数仍走原有事务。
+- live 模式默认启用 Redis，普通模式默认仅使用 Caffeine。设置 `GWL_CACHE_REDIS=true` 可在普通模式使用已启动的 Redis。管理员可通过 `GET /api/admin/cache` 查看当前实例的缓存指标。
+- [缓存设计、故障演练与面试说明](docs/cache.md) 包含三节点测试、容量与过期时间、降级范围和性能口径。
+
 ## 热点下载优化
 
 - V10 增加按作品、北京时间日期和连接编号分桶的计数表，下载与预览共享可见性锁。榜单、列表与作者统计实时合并旧数据和新增计数。升级时请一起更新所有读取节点，旧版无法展示新增计数。
@@ -33,7 +39,7 @@ macOS 需要 JDK 21、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过
 
 ## 从旧版升级
 
-- 先备份数据库，停止旧服务。旧 MySQL 表会自动登记为 Flyway V1，在此基础上依次执行 V2 至 V10。空库会按顺序建表并生成 7 篇虚构短篇。请勿将应用指向其他项目的数据库。
+- 先备份数据库，停止旧服务。旧 MySQL 表会自动登记为 Flyway V1，在此基础上依次执行 V2 至 V11。空库会按顺序建表并生成 7 篇虚构短篇。请勿将应用指向其他项目的数据库。
 - 如需保留原游客作品和收藏，请在原浏览器保留 Cookie，点击「登录」→「注册账号」，先注册再操作。注册会一次性认领该浏览器旧记录。直接登录会替换旧 Cookie，不会合并数据。缺失旧 Cookie 时无法自动认领。
 - 仍使用 SQLite 的旧用户仅在首次创建 MySQL 空库后、启动网站前执行 `bash scripts/mysql.sh` 及 `python3 scripts/migrate.py`。导入器只读打开 community.sqlite，迁移后逐字段核对。非空目标会拒绝覆盖。日常运行不依赖 Python。
 
@@ -66,7 +72,7 @@ macOS 需要 JDK 21、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过
 
 ## 开发与测试
 
-前端位于 frontend，使用 Vue 3、TypeScript、Vite、Pinia 和 Vue Router。构建使用 Rollup 官方 WebAssembly 版本。后端使用 Java 17、Spring Boot、Spring Security 和 JDBC。Controller 负责 HTTP，Accounts 和 WorkService 管理业务与事务，Repository 负责持久化。Flyway 脚本在 src/main/resources/db/migration。历史 sessions 表的口令仅用于旧数据认领和关联作品，新登录仅通过 login_sessions 校验。
+前端位于 frontend，使用 Vue 3、TypeScript、Vite、Pinia 和 Vue Router。构建使用 Rollup 官方 WebAssembly 版本。后端使用 Java 21、Spring Boot、Spring Security 和 JDBC。Controller 负责 HTTP，Accounts 和 WorkService 管理业务与事务，Repository 负责持久化。Flyway 脚本在 src/main/resources/db/migration。历史 sessions 表的口令仅用于旧数据认领和关联作品，新登录仅通过 login_sessions 校验。
 
 - `bash scripts/build.sh` 运行前端测试、类型检查、Vite 构建、Java 测试并打包。仅执行 Maven 不会重新编译前端。
 - 开发时启动本机后端，再在 frontend 下执行 `npm run dev`。生产构建与前端开发环境都使用相对 API 路径。

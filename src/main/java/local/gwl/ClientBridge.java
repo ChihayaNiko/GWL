@@ -2,7 +2,7 @@ package local.gwl;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.jdbc.core.JdbcTemplate;
+import local.gwl.StoryCache.Snapshot;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
@@ -14,27 +14,13 @@ import static org.springframework.http.HttpStatus.*;
 @RestController
 @RequestMapping("/api/works/{id}")
 class ClientBridge {
-    private final JdbcTemplate db;
+    private final StoryCache cache;
     private static final URI PLAYER=URI.create("http://127.0.0.1:4173/api/reading");
-    ClientBridge(JdbcTemplate db) { this.db=db; }
-
-    private record Snapshot(int version,byte[] bytes,JsonNode story) {}
-
-    private Snapshot snapshot(long id,Integer version) {
-        Story.check(version==null || version>0,"版本号无效");
-        return db.query("""
-            SELECT v.version_no,v.story FROM work_versions v
-            JOIN work_catalog c ON v.work=c.work JOIN works w ON w.id=c.work
-            WHERE w.active AND w.id=? AND v.version_no=COALESCE(?,c.current_version)
-            """,(r,n)->{
-                byte[] raw=r.getBytes(2);
-                return new Snapshot(r.getInt(1),raw,Story.parse(new String(raw,UTF_8)));
-            },id,version).stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND,"作品版本不可用"));
-    }
+    ClientBridge(StoryCache cache) { this.cache=cache; }
 
     @GetMapping("/compatibility")
     Map<String,Object> check(@PathVariable long id,@RequestParam(required=false) Integer version) {
-        var data=snapshot(id,version);
+        var data=cache.read(id,version);
         var result=new LinkedHashMap<String,Object>();
         result.put("id",id);
         result.put("version",data.version());
@@ -84,7 +70,7 @@ class ClientBridge {
     Map<String,Object> play(@PathVariable long id,HttpServletRequest req) throws IOException {
         var version=Api.body(req,"version").get("version");
         Story.check(version.isInt(),"请指定作品版本");
-        Snapshot data=snapshot(id,version.intValue());
+        Snapshot data=cache.read(id,version.intValue());
         try {
             verify(data);
         } catch(IOException e) {

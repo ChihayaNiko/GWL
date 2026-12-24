@@ -16,9 +16,11 @@ import org.springframework.web.server.ResponseStatusException;
 class WorkController {
     private final WorkService service;
     private final Semaphore reads;
-    WorkController(WorkService service,@Value("${gwl.traffic.concurrency:4}") int slots) {
+    private final StoryCache cache;
+    WorkController(WorkService service,StoryCache cache,@Value("${gwl.traffic.concurrency:4}") int slots) {
         if(slots<1) throw new IllegalArgumentException("gwl.traffic.concurrency must be positive");
         this.service=service;
+        this.cache=cache;
         this.reads=new Semaphore(slots,true);
     }
 
@@ -45,7 +47,11 @@ class WorkController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"请求已中断");
         }
         byte[] data;
-        try { data=service.read(id,download,version,requestId); }
+        try {
+            // Reject cached misses before opening the transaction or inserting a receipt.
+            cache.checkReference(id,version);
+            data=service.read(id,download,version,requestId);
+        }
         finally { reads.release(); }
         if(!download) return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(data);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)

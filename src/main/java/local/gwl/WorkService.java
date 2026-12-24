@@ -19,7 +19,9 @@ class WorkService implements ApplicationRunner {
     private final SocialService social;
     private final AdminService admin;
     private final Transfers transfers;
-    WorkService(Transfers transfers,WorkRepository works,Catalog catalog,SocialService social,AdminService admin) {
+    private final StoryCache cache;
+    WorkService(StoryCache cache,Transfers transfers,WorkRepository works,Catalog catalog,SocialService social,AdminService admin) {
+        this.cache=cache;
         this.transfers=transfers;
         this.works=works;
         this.catalog=catalog;
@@ -53,9 +55,8 @@ class WorkService implements ApplicationRunner {
         if(version!=null) check(version>0,"版本号必须大于零");
         var receipt=transfers.claim("download",key,id+":"+version);
         if(receipt.replay()) version=receipt.result().intValue();
-        var snapshot=transfers.snapshot(id,version);
+        var snapshot=cache.loadVisible(id,version);
         byte[] raw=snapshot.bytes();
-        parse(new String(raw,UTF_8));
         if(!receipt.replay()) {
             works.recordTraffic(id,download);
             transfers.finish(receipt,snapshot.version());
@@ -73,6 +74,7 @@ class WorkService implements ApplicationRunner {
         long id=works.insert(user.principal(),user.nickname(),rights,file);
         catalog.create(id,o.path("game").asText("未分类"),o.path("tags").asText(""),title,file,rights,
                 Catalog.note(o.path("note").asText(""),false));
+        cache.published(id,1);
         social.published(user,id,title,false);
         transfers.finish(receipt,id);
         return id;
@@ -98,6 +100,7 @@ class WorkService implements ApplicationRunner {
         own(user,id);
         if(receipt.replay()) return receipt.result().intValue();
         int version=catalog.append(id,title,file,rights,Catalog.note(o.get("note").asText(),true));
+        cache.published(id,version);
         social.published(user,id,title,true);
         transfers.finish(receipt,version);
         return version;
