@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, useWorkshop, type Work } from "./store";
 import { inspect, type Story } from "./story";
+import { tagsText } from "./community";
 import Icon from "./Icon.vue";
 const props = defineProps<{ name: string; work?: Work }>();
 const emit = defineEmits<{ close: []; open: [name: string, item?: Work] }>();
@@ -22,6 +23,9 @@ const nickname = ref(s.user?.nickname || ""),
   current = ref(""),
   bio = ref(s.user?.bio || ""),
   avatar = ref(s.user?.avatar || "🌙");
+const game = ref(props.work?.game || ""),
+  tags = ref(props.work?.tags.join(",") || ""),
+  note = ref("");
 const labels: Record<string, string> = {
   profile: "编辑资料",
   password: "修改密码",
@@ -29,6 +33,8 @@ const labels: Record<string, string> = {
   login: "登录",
   register: "注册",
   publish: "发布作品",
+  edit: "编辑作品信息",
+  version: "上传新版本",
   help: "格式与版权说明",
   report: "举报作品",
 };
@@ -108,7 +114,28 @@ async function submit(action: string) {
         break;
       case "publish":
         if (!raw.value || !rights.value) return;
-        await api(action, { file: raw.value, rights: rights.value });
+        await api(action, {
+          file: raw.value,
+          rights: rights.value,
+          game: game.value,
+          tags: tagsText(tags.value),
+          note: note.value,
+        });
+        break;
+      case "edit":
+        await api("api/works/" + id + "/edit", {
+          game: game.value,
+          tags: tagsText(tags.value),
+        });
+        break;
+      case "version":
+        if (!raw.value || !rights.value || !note.value)
+          throw Error("请选择文件并填写版本说明及权利声明");
+        await api("api/works/" + id + "/versions", {
+          file: raw.value,
+          rights: rights.value,
+          note: note.value,
+        });
         break;
       case "report":
         await api(action, { id, reason: reason.value, detail: detail.value });
@@ -179,9 +206,8 @@ function download() {
             v-if="work.authorId"
             :to="'/users/' + work.authorId"
             @click="emit('close')"
-            >{{ work.author }}</RouterLink
-          ><span v-else>{{ work.author }}</span> ·
-          {{ work.mode === "side" ? "支线剧情" : "后日谈" }} ·
+            >{{ work.author }}</RouterLink><span v-else>{{ work.author }}</span>
+          · {{ work.mode === "side" ? "支线剧情" : "后日谈" }} ·
           {{ work.size }} 条对白 ·
           {{ work.rights === "original" ? "原创声明" : "已获授权声明" }}
         </div>
@@ -206,15 +232,41 @@ function download() {
         </div>
         <h3>剧情预览</h3>
         <div v-for="(t, i) in story.turns" :key="i" class="turn">
-          <b>{{ t.speaker }}</b
-          >{{ t.text }}
+          <b>{{ t.speaker }}</b>{{ t.text }}
         </div>
       </template>
       <p v-else-if="!error">正在读取剧情…</p>
     </template>
     <form v-else @submit.prevent="submit(name)">
       <fieldset :disabled="busy">
-        <template v-if="name === 'publish'">
+        <template v-if="name === 'publish' || name === 'edit'">
+          <input
+            required
+            list="game-options"
+            placeholder="选择或输入游戏名"
+            maxlength="60"
+            aria-label="游戏名称"
+            v-model.trim="game"
+          />
+          <datalist id="game-options">
+            <option v-for="g in s.games" :key="g.id" :value="g.name" />
+          </datalist>
+          <input
+            placeholder="标签（逗号分隔，最多 6 个）"
+            aria-label="标签"
+            v-model="tags"
+          />
+        </template>
+        <template v-if="name === 'publish' || name === 'version'">
+          <textarea
+            maxlength="300"
+            :required="name === 'version'"
+            v-model.trim="note"
+            aria-label="版本说明"
+            :placeholder="
+              name === 'version' ? '版本说明（必填）' : '首版说明（选填）'
+            "
+          />
           <p>
             以「{{ s.user?.nickname }}」署名。仅接收无素材的 .gwl v1 剧情，最大
             1 MiB。选择后仅在浏览器读取，确认发布时才提交至本机工坊。
@@ -315,15 +367,20 @@ function download() {
         </p>
         <p v-if="name === 'logout'">确认退出 {{ s.user?.nickname }} 的账号？</p>
         <div class="actions">
-          <button class="primary" :disabled="name === 'publish' && !raw">
+          <button
+            class="primary"
+            :disabled="(name === 'publish' || name === 'version') && !raw"
+          >
             {{
-              name === "publish"
-                ? "确认发布"
-                : name === "report"
-                  ? "提交举报"
-                  : name === "profile"
-                    ? "保存资料"
-                    : labels[name]
+              name === "edit"
+                ? "保存修改"
+                : name === "publish"
+                  ? "确认发布"
+                  : name === "report"
+                    ? "提交举报"
+                    : name === "profile"
+                      ? "保存资料"
+                      : labels[name]
             }}
           </button>
           <button

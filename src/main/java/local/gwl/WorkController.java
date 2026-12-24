@@ -16,9 +16,9 @@ class WorkController {
     Map<String,?> list(@AuthenticationPrincipal Identity user) { return Map.of("items",service.list(user)); }
 
     @GetMapping("/{action:download|preview}/{id}")
-    ResponseEntity<byte[]> read(@PathVariable String action,@PathVariable long id) {
+    ResponseEntity<byte[]> read(@PathVariable String action,@PathVariable long id,@RequestParam(required=false) Integer version) {
         boolean download=action.equals("download");
-        var data=service.read(id,download);
+        var data=service.read(id,download,version);
         if(!download) return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(data);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header("Content-Disposition","attachment; filename=\"story-"+id+".gwl\"").body(data);
@@ -26,8 +26,25 @@ class WorkController {
 
     @PostMapping("/publish")
     Map<String,?> publish(@AuthenticationPrincipal Identity user,HttpServletRequest req) throws IOException {
-        var o=Api.body(req,"file","rights");
-        return Map.of("id",service.publish(user,o.get("file").asText(),o.get("rights").asText()));
+        var o=Api.body(req,"file","rights","game","tags","note");
+        return Map.of("id",service.publish(user,o));
+    }
+
+    @GetMapping("/api/games")
+    Map<String,?> games() { return Map.of("items",service.games()); }
+
+    @GetMapping("/api/works/{id}/versions")
+    Map<String,?> versions(@PathVariable long id) { return Map.of("items",service.versions(id)); }
+
+    @PostMapping("/api/works/{id}/versions")
+    Map<String,?> version(@PathVariable long id,@AuthenticationPrincipal Identity user,HttpServletRequest req) throws IOException {
+        return Map.of("version",service.append(user,id,Api.body(req,"file","rights","note")));
+    }
+
+    @PostMapping("/api/works/{id}/edit")
+    Map<String,?> edit(@PathVariable long id,@AuthenticationPrincipal Identity user,HttpServletRequest req) throws IOException {
+        service.edit(user,id,Api.body(req,"game","tags"));
+        return Map.of();
     }
 
     @PostMapping("/{action:withdraw|star|report}")

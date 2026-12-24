@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from "vue";
+import { ref, watch, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useWorkshop } from "./store";
 import type { Work } from "./store";
@@ -15,7 +15,10 @@ const panel = ref(""),
 function open(name: string, item?: Work) {
   work.value = item;
   panel.value =
-    !s.user && ["profile", "publish", "password", "report"].includes(name)
+    !s.user &&
+    ["edit", "version", "profile", "publish", "password", "report"].includes(
+      name,
+    )
       ? "login"
       : name;
 }
@@ -33,7 +36,20 @@ async function start() {
     error.value = (e as Error).message;
   }
 }
-onMounted(start);
+function refreshInbox() {
+  if (s.user && document.visibilityState === "visible")
+    s.inbox().catch(() => {});
+}
+let poll: number;
+onMounted(() => {
+  start();
+  poll = window.setInterval(refreshInbox, 60000);
+  window.addEventListener("focus", refreshInbox);
+});
+onUnmounted(() => {
+  window.clearInterval(poll);
+  window.removeEventListener("focus", refreshInbox);
+});
 </script>
 <template>
   <header>
@@ -43,13 +59,28 @@ onMounted(start);
       >
       <nav>
         <RouterLink to="/" active-class="on">发现</RouterLink>
+        <RouterLink
+          to="/games"
+          :class="{ on: route.name === 'game' || route.name === 'games' }"
+          >游戏广场</RouterLink
+        >
         <button
-          v-for="(label, path) in { favorites: '我的收藏', mine: '我的发布' }"
+          v-for="(label, path) in {
+            favorites: '我的收藏',
+            mine: '我的发布',
+            following: '我的关注',
+            notifications: '通知',
+          }"
           :key="path"
           :class="{ on: route.name === path }"
           @click="s.user ? router.push('/' + path) : open('login')"
         >
-          {{ label }}
+          {{ label
+          }}<span
+            class="badge"
+            v-if="path === 'notifications' && s.notices.some((n) => !n.seen)"
+            >{{ s.notices.filter((n) => !n.seen).length }}</span
+          >
         </button>
         <RouterLink
           v-if="s.user?.role === 'ADMIN'"

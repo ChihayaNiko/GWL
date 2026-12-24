@@ -15,11 +15,21 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 class WorkService implements ApplicationRunner {
     private final WorkRepository works;
-    WorkService(WorkRepository works) { this.works=works; }
+    private final Catalog catalog;
+    private final SocialService social;
+    WorkService(WorkRepository works,Catalog catalog,SocialService social) {
+        this.works=works;
+        this.catalog=catalog;
+        this.social=social;
+    }
 
     @Override @Transactional
     public void run(ApplicationArguments args) throws IOException {
-        if(!works.empty()) return;
+        if(works.empty()) seed();
+        catalog.importMissing();
+    }
+
+    private void seed() throws IOException {
         for(JsonNode row:decode(new ClassPathResource("demo.json").getContentAsString(UTF_8))) {
             String story=row.get(1).toString();
             parse(story);
@@ -27,23 +37,62 @@ class WorkService implements ApplicationRunner {
         }
     }
 
-    List<Map<String,Object>> list(Identity user) {
-        return works.list(user==null?"":user.principal());
+    @Transactional(readOnly=true)
+    public List<Map<String,Object>> list(Identity user) {
+        var items=works.list(user==null?"":user.principal());
+        social.enrich(items,user);
+        return items;
     }
 
     @Transactional
-    public byte[] read(long id,boolean download) {
-        byte[] raw=works.read(id).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
+    public byte[] read(long id,boolean download,Integer version) {
+        if(version!=null) check(version>0,"版本号必须大于零");
+        byte[] raw=(version==null?works.read(id):catalog.historical(id,version)).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
         parse(new String(raw,UTF_8));
         if(download) works.increment(id);
         return raw;
     }
 
     @Transactional
-    public long publish(Identity user,String file,String rights) {
+    public long publish(Identity user,JsonNode o) {
+        String file=o.get("file").asText(),rights=o.get("rights").asText();
         check(Set.of("original","licensed").contains(rights),"请确认版权");
-        parse(file);
-        return works.insert(user.principal(),user.nickname(),rights,file);
+        String title=parse(file).get("title").asText();
+        long id=works.insert(user.principal(),user.nickname(),rights,file);
+        catalog.create(id,o.path("game").asText("未分类"),o.path("tags").asText(""),title,file,rights,
+                Catalog.note(o.path("note").asText(""),false));
+        social.published(user,id,title,false);
+        return id;
+    }
+
+    private void own(Identity user,long id) {
+        var owner=works.lockOwner(id).orElseThrow(()->new ResponseStatusException(NOT_FOUND));
+        if(!owner.equals(user.principal())) throw new ResponseStatusException(FORBIDDEN,"仅作者可以修改作品");
+    }
+
+    @Transactional
+    public void edit(Identity user,long id,JsonNode o) {
+        own(user,id);
+        catalog.classify(id,o.get("game").asText(),o.get("tags").asText());
+    }
+
+    @Transactional
+    public int append(Identity user,long id,JsonNode o) {
+        own(user,id);
+        String file=o.get("file").asText(),rights=o.get("rights").asText();
+        check(Set.of("original","licensed").contains(rights),"请确认版权");
+        String title=parse(file).get("title").asText();
+        int version=catalog.append(id,title,file,rights,Catalog.note(o.get("note").asText(),true));
+        social.published(user,id,title,true);
+        return version;
+    }
+
+    List<Map<String,Object>> games() { return catalog.games(); }
+
+    List<Map<String,Object>> versions(long id) {
+        var list=catalog.versions(id);
+        if(list.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
+        return list;
     }
 
     @Transactional

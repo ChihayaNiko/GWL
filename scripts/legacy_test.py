@@ -17,6 +17,9 @@ INSERT INTO sessions(token) VALUES('{token}');
 INSERT INTO works(owner,author,rights,story)
     VALUES('{token}','旧署名','original',X'{(ROOT/"example.gwl").read_bytes().hex()}');
 SET @work=LAST_INSERT_ID();
+INSERT INTO work_catalog(work,game_id,current_version) SELECT @work,MIN(id),1 FROM games;
+INSERT INTO work_versions(work,version_no,title,rights,story,note)
+    SELECT id,1,'星海尽头的灯塔',rights,story,'初始版本' FROM works WHERE id=@work;
 INSERT INTO stars VALUES('{token}',@work);
 INSERT INTO reports(work,token,reason,detail,status) VALUES(@work,'{token}','其他','旧举报','dismiss');
 COMMIT;

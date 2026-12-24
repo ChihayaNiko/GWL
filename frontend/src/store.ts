@@ -11,6 +11,26 @@ export interface Work extends Omit<Story, "turns"> {
   starred: boolean;
   mine: boolean;
   size: number;
+  gameId: number;
+  game: string;
+  tags: string[];
+  version: number;
+  hearts: number;
+  liked: boolean;
+  commentCount: number;
+}
+export interface Game {
+  id: number;
+  name: string;
+  count: number;
+}
+export interface Notice {
+  id: number;
+  text: string;
+  workId: number | null;
+  actorId: number;
+  seen: boolean;
+  createdAt: string;
 }
 export interface User {
   id: number;
@@ -36,6 +56,16 @@ export async function api<T>(path: string, data?: object): Promise<T> {
   return value;
 }
 export const useWorkshop = defineStore("workshop", () => {
+  const games = ref<Game[]>([]),
+    notices = ref<Notice[]>([]);
+  let request = 0;
+  async function inbox() {
+    const n = ++request;
+    const incoming = user.value
+      ? (await api<{ items: Notice[] }>("api/notifications")).items
+      : [];
+    if (n === request) notices.value = incoming;
+  }
   const user = ref<User | null>(null),
     items = ref<Work[]>([]),
     message = ref(""),
@@ -49,15 +79,32 @@ export const useWorkshop = defineStore("workshop", () => {
   }
   async function reload() {
     const n = ++seq;
-    const result = await api<{ items: Work[] }>("list");
+    const [result, plaza] = await Promise.all([
+      api<{ items: Work[] }>("list"),
+      api<{ items: Game[] }>("api/games"),
+    ]);
     if (n === seq) {
       items.value = result.items;
+      games.value = plaza.items;
       loaded.value = true;
     }
   }
   async function account(action: string, data?: object) {
     const result = await api<{ user: User | null }>("api/" + action, data);
     user.value = result.user;
+    notices.value = [];
+    inbox().catch((e) => toast(e.message));
   }
-  return { user, items, loaded, message, toast, account, reload };
+  return {
+    games,
+    notices,
+    inbox,
+    user,
+    items,
+    loaded,
+    message,
+    toast,
+    account,
+    reload,
+  };
 });

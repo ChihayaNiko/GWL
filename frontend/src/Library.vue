@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from "vue";
+import { watch, computed, ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, useWorkshop, type Work, type User } from "./store";
 import Icon from "./Icon.vue";
@@ -10,6 +10,43 @@ const s = useWorkshop(),
   router = useRouter();
 const tab = String(route.name),
   authorId = Number(route.params.id);
+const game = computed(() => s.games.find((g) => g.id === authorId));
+const tag = ref(String(route.query.tag || ""));
+watch(
+  () => route.query.tag,
+  (v) => (tag.value = String(v || "")),
+);
+const tagOptions = computed(() => [
+  ...new Set(
+    s.items
+      .filter((a) => tab !== "game" || a.gameId === authorId)
+      .flatMap((a) => a.tags),
+  ),
+]);
+const social = ref<{
+    following: boolean;
+    followers: number;
+    followingCount: number;
+  }>(),
+  busy = ref(false);
+async function syncSocial(toggle = false) {
+  if (tab !== "author") return;
+  if (toggle && !s.user) return emit("open", "login");
+  busy.value = true;
+  try {
+    if (toggle) await api("api/users/" + authorId + "/follow", {});
+    social.value = await api("api/users/" + authorId + "/social");
+  } catch (e) {
+    s.toast((e as Error).message);
+  } finally {
+    busy.value = false;
+  }
+}
+watch(
+  () => s.user?.id,
+  () => syncSocial(),
+  { immediate: true },
+);
 const own = computed(() => authorId === s.user?.id);
 const profile = ref<Omit<User, "email"> | null>(null),
   profileError = ref("");
@@ -28,7 +65,7 @@ onMounted(async () => {
 const query = ref(""),
   filter = ref(""),
   index = ref(0),
-  sort = ref<"id" | "downloads" | "likes">("id");
+  sort = ref<"hearts" | "id" | "downloads" | "likes">("id");
 const modes = { all: "全部", side: "支线剧情", after: "后日谈" };
 const heading =
   tab === "mine"
@@ -47,6 +84,8 @@ const list = computed(() => {
   return s.items
     .filter((a) => {
       if (
+        (tab === "game" && a.gameId !== authorId) ||
+        (tag.value && !a.tags.includes(tag.value)) ||
         (tab === "author" && a.authorId !== authorId) ||
         (tab === "mine" && !a.mine) ||
         (tab === "favorites" && !a.starred)
@@ -54,9 +93,14 @@ const list = computed(() => {
         return false;
       return (
         (!filter.value || a.mode === filter.value) &&
-        [a.title, a.author, a.source.scene, a.source.summary].some((x) =>
-          x.toLowerCase().includes(word),
-        )
+        [
+          a.game,
+          ...a.tags,
+          a.title,
+          a.author,
+          a.source.scene,
+          a.source.summary,
+        ].some((x) => x.toLowerCase().includes(word))
       );
     })
     .sort((a, b) => b[sort.value] - a[sort.value]);
@@ -81,7 +125,7 @@ function visit(a: Work) {
 }
 </script>
 <template>
-  <section v-if="tab === 'discover' && hero && !query" id="hero">
+  <section v-if="tab === 'discover' && hero && !query && !tag && !filter" id="hero">
     <Landscape :id="hero.id" />
     <article>
       <small>✦　编辑精选</small>
@@ -101,13 +145,28 @@ function visit(a: Work) {
       />
     </div>
   </section>
+  <section v-if="tab === 'game'" class="profile">
+    <RouterLink to="/games" class="muted">游戏广场 /</RouterLink>
+    <h2>{{ game?.name || "未找到该游戏" }}</h2>
+  </section>
   <section v-if="tab === 'author'" class="profile">
     <template v-if="author"
       ><div class="portrait">{{ author.avatar }}</div>
       <div class="details">
         <h2>{{ author.nickname }}</h2>
+        <span v-if="social" class="muted"
+          >关注 {{ social.followingCount }}　粉丝 {{ social.followers }}</span
+        >
         <p>{{ author.bio || "还没有填写个人简介。" }}</p>
       </div>
+      <button
+        v-if="social && !own"
+        :disabled="busy"
+        :class="social.following ? 'secondary' : 'primary'"
+        @click="syncSocial(true)"
+      >
+        {{ social.following ? "取消关注" : "关注作者" }}
+      </button>
       <div v-if="own" class="actions">
         <button class="secondary" @click="emit('open', 'profile')">
           编辑资料</button
@@ -132,6 +191,7 @@ function visit(a: Work) {
           aria-label="搜索" /></label
       ><select v-model="sort" aria-label="排序" id="sort">
         <option value="id">最新发布</option>
+        <option value="hearts">最多点赞</option>
         <option value="likes">最多收藏</option>
         <option value="downloads">最多下载</option>
       </select>
@@ -143,7 +203,11 @@ function visit(a: Work) {
         :class="{ active: (filter || 'all') === key }"
         @click="filter = key === 'all' ? '' : key"
       >
-        {{ label }}</button
+        {{ label }}</button><select v-model="tag" aria-label="标签筛选">
+        <option value="">全部标签</option>
+        <option v-for="t in tagOptions" :key="t" :value="t">
+          {{ t }}
+        </option></select
       ><span>{{ list.length }} 部作品</span>
     </div>
     <div id="grid">
@@ -151,7 +215,7 @@ function visit(a: Work) {
         v-for="a in list"
         :key="a.id"
         class="card"
-        @click="emit('open', 'preview', a)"
+        @click="router.push('/works/' + a.id)"
       >
         <div class="cover">
           <Landscape :id="a.id" /><span class="tag">{{ modes[a.mode] }}</span
@@ -163,21 +227,40 @@ function visit(a: Work) {
             :disabled="pending.has(a.id)"
             @click.stop="star(a)"
           >
-            <Icon name="heart" />
+            <Icon name="star" />
           </button>
         </div>
         <div class="info">
           <h3>
-            <button>{{ a.title }}</button>
+            <RouterLink @click.stop :to="'/works/' + a.id">{{
+              a.title
+            }}</RouterLink>
           </h3>
+          <div class="card-meta">
+            <RouterLink @click.stop :to="'/games/' + a.gameId">{{
+              a.game
+            }}</RouterLink
+            ><span>v{{ a.version }}</span>
+          </div>
           <p>{{ a.source.summary }}</p>
+          <div class="chips" v-if="a.tags.length">
+            <button
+              v-for="t in a.tags"
+              :key="t"
+              @click.stop="tag = tag === t ? '' : t"
+            >
+              #{{ t }}
+            </button>
+          </div>
           <div class="line">
             <button class="author" @click.stop="visit(a)">
-              <span class="avatar">{{ Array.from(a.author)[0] }}</span
-              >{{ a.author }}</button
-            ><span class="end" /><Icon name="heart" />{{ a.likes }}　<Icon
-              name="down"
-            />{{ a.downloads }}
+              <span class="avatar">{{ Array.from(a.author)[0] }}</span>{{
+                a.author
+              }}</button
+            ><span class="end" /><span class="metric" title="点赞"><Icon name="heart" />{{ a.hearts }}</span>
+            <span class="metric" title="评论"><Icon name="comment" />{{ a.commentCount }}</span>
+            <span class="metric" title="收藏"><Icon name="star" />{{ a.likes }}</span>
+            <span class="metric" title="下载"><Icon name="down" />{{ a.downloads }}</span>
           </div>
         </div>
       </div>

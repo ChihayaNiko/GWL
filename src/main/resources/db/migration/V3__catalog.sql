@@ -1,0 +1,33 @@
+CREATE TABLE games (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(60) NOT NULL UNIQUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE work_catalog (
+ work BIGINT PRIMARY KEY,
+ game_id BIGINT NOT NULL,
+ current_version INT NOT NULL,
+ FOREIGN KEY (work) REFERENCES works(id),
+ FOREIGN KEY (game_id) REFERENCES games(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE work_tags (
+ work BIGINT NOT NULL,
+ position_no INT NOT NULL,
+ tag VARCHAR(16) NOT NULL,
+ PRIMARY KEY(work,position_no),
+ INDEX(tag),
+ FOREIGN KEY(work) REFERENCES works(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE work_versions (
+ work BIGINT NOT NULL,
+ version_no INT NOT NULL,
+ title VARCHAR(80) NOT NULL,
+ rights ENUM('original','licensed') NOT NULL,
+ story MEDIUMBLOB NOT NULL,
+ note VARCHAR(300) NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(work,version_no),
+ FOREIGN KEY(work) REFERENCES works(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

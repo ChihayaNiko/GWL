@@ -20,15 +20,20 @@ class WorkRepository {
 
     List<Map<String,Object>> list(String key) {
         return db.query("""
-            SELECT w.*,u.id AS authorId,COALESCE(u.nickname,w.author) AS displayName,
+            SELECT w.*,g.id AS gameId,g.name AS game,c.current_version AS version,
+            (SELECT GROUP_CONCAT(tag ORDER BY position_no SEPARATOR ',') FROM work_tags WHERE work=w.id) AS tags,
+            u.id AS authorId,COALESCE(u.nickname,w.author) AS displayName,
             (SELECT COUNT(*) FROM stars WHERE work=w.id) AS likes,
             EXISTS(SELECT 1 FROM stars WHERE work=w.id AND token=?) AS starred
             FROM works w LEFT JOIN users u ON u.principal=w.owner
+            JOIN work_catalog c ON c.work=w.id JOIN games g ON g.id=c.game_id
             WHERE active ORDER BY w.id DESC
             """,(rs,n)->{
             var s=Story.parse(new String(rs.getBytes("story"),UTF_8));
             Map<String,Object> row=new LinkedHashMap<>();
-            for(String field:List.of("id","rights","downloads","likes","authorId")) row.put(field,rs.getObject(field));
+            for(String field:List.of("id","rights","downloads","likes","authorId","gameId","game","version")) row.put(field,rs.getObject(field));
+            String tags=rs.getString("tags");
+            row.put("tags",tags==null?List.of():List.of(tags.split(",")));
             row.put("author",rs.getString("displayName"));
             row.put("mine",rs.getString("owner").equals(key));
             row.put("starred",rs.getBoolean("starred"));

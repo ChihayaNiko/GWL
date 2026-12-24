@@ -1,4 +1,4 @@
-# GWL 创意工坊 · V0.3 本地版
+# GWL 创意工坊 · V0.5 本地版
 
 玩家在本机运行游戏，工坊负责分享无素材的剧情。网站只监听 127.0.0.1，不扫描游戏目录，也不会自动上传文件。
 
@@ -14,9 +14,22 @@ macOS 需要 JDK 17、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过
 
 ## 从旧版升级
 
-- 先备份数据库，停止旧服务。旧 MySQL 表会自动登记为 Flyway V1，在此基础上执行 V2。空库会按顺序建表并生成 7 篇虚构短篇。请勿将应用指向其他项目的数据库。
+- 先备份数据库，停止旧服务。旧 MySQL 表会自动登记为 Flyway V1，在此基础上依次执行 V2 至 V4。空库会按顺序建表并生成 7 篇虚构短篇。请勿将应用指向其他项目的数据库。
 - 如需保留原游客作品和收藏，请在原浏览器保留 Cookie，点击「登录」→「注册账号」，先注册再操作。注册会一次性认领该浏览器旧记录。直接登录会替换旧 Cookie，不会合并数据。缺失旧 Cookie 时无法自动认领。
 - 仍使用 SQLite 的旧用户仅在首次创建 MySQL 空库后、启动网站前执行 `bash scripts/mysql.sh` 及 `python3 scripts/migrate.py`。导入器只读打开 community.sqlite，迁移后逐字段核对。非空目标会拒绝覆盖。日常运行不依赖 Python。
+
+## 游戏专区与作品版本
+
+- 打开游戏广场查看各专区。游戏名称和标签由工坊保存，下载文件仍是 GWL v1 JSON。名称仅作分类，不代表已核验原作兼容性。示例使用虚构游戏，旧版未标记的玩家作品归入“未分类”。
+- 登录后发布作品，选择已有游戏或输入新名称。最多设置 6 个标签，每个 16 字，使用中英文逗号分隔。作者可后续调整分区和标签。
+- 作品详情链接使用 `#/works/作品编号`，能在运行同一工坊的浏览器中直接打开。旧作从第 1 版开始，旧作初版时间为迁移时间。作者手动上传新文件并填写更新说明后版本号递增，作品链接、评论和收藏保持不变。版本记录可查看或下载指定版本。撤回或下架会同时关闭所有版本。
+- 游戏与版本属于社区元数据，无需修改游戏客户端。当前网站只监听本机，链接无法跨设备公开访问。
+
+## 社区互动
+
+点赞表达认可，收藏用于个人书架，两者互不影响。访客可浏览评论。登录后可以发表评论或回复一级评论，评论最多 500 字。作者可删除自己的评论，管理员也可处理评论。删除主评论后保留其他人的回复。
+
+从注册作者的主页关注或取消关注。关注、点赞、评论、回复，以及关注作者的发布和版本更新会产生站内通知。通知仅对接收者可见，支持全部标记已读。示例作者没有真实账号。接口与字段详见 [版本说明](docs/v05.md)。
 
 ## 账号与权限
 
@@ -31,8 +44,8 @@ macOS 需要 JDK 17、Maven 3.9、MySQL 8.4、Node.js 22.18+ 和 npm。可通过
 
 - `bash scripts/build.sh` 运行前端测试、类型检查、Vite 构建、Java 测试并打包。仅执行 Maven 不会重新编译前端。
 - 开发时启动本机后端，再在 frontend 下执行 `npm run dev`。生产构建与前端开发环境都使用相对 API 路径。
-- 集成测试在独立终端执行 `GWL_DB=gwl_test GWL_PORT=8766 ./Start.command`，再执行 `python3 scripts/smoke.py` 和 `python3 scripts/legacy_test.py`。脚本写入合成测试数据，验证权限、会话、文件往返、审核与旧身份认领。测试和主站请使用不同浏览器配置文件，同域不同端口共享 Cookie。
-- 如已有独立本机 MySQL，先准备空 utf8mb4 库和具备读写、CREATE、REFERENCES、ALTER、INDEX 权限的专用账号。设置 GWL_MYSQL_PORT、GWL_DB、GWL_USER、GWL_PASSWORD 后执行 `bash scripts/build.sh` 及 `java -jar target/workshop-0.3.0.jar`。配套管理脚本只操作默认本机实例。
+- 集成测试在独立终端执行 `GWL_DB=gwl_test GWL_PORT=8766 ./Start.command`，再执行 `python3 scripts/smoke.py` 、`python3 scripts/legacy_test.py` 和 `python3 scripts/v05_test.py`。脚本写入合成测试数据，验证权限、会话、文件往返、审核与旧身份认领。测试和主站请使用不同浏览器配置文件，同域不同端口共享 Cookie。
+- 如已有独立本机 MySQL，先准备空 utf8mb4 库和具备读写、CREATE、REFERENCES、ALTER、INDEX 权限的专用账号。设置 GWL_MYSQL_PORT、GWL_DB、GWL_USER、GWL_PASSWORD 后执行 `bash scripts/build.sh` 及 `java -jar target/workshop-0.5.0.jar`。配套管理脚本只操作默认本机实例。
 
 ## 本地采用的 GWL v1 子集
 
