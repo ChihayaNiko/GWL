@@ -2,6 +2,11 @@
 
 玩家在本机运行游戏，工坊负责分享无素材的剧情。网站只监听 127.0.0.1，不扫描游戏目录，也不会自动上传文件。
 
+## 本机全链路指标监控
+
+- [启动与排障](docs/monitoring.md)覆盖主站和三节点实验。首次运行先执行 `bash scripts/monitor.sh init`，再启动工坊，另开终端执行 `bash scripts/monitor.sh main`。
+- [Grafana 看板](http://127.0.0.1:13000/d/gwl-overview/)展示请求、JVM、MySQL、缓存、弹幕、Kafka、死信与 WebSocket 指标。仅供本机使用。
+
 ## 剧情多级缓存
 
 - 预览、下载、兼容性检查和客户端回放共用 Caffeine 与 Redis。MySQL 负责在架状态、版本与内容摘要校验，下载回执和计数仍走原有事务。

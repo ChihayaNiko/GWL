@@ -24,7 +24,8 @@ class SecurityRules {
     }
 
     @Bean
-    SecurityFilterChain chain(HttpSecurity http,UserRepository users) throws Exception {
+    SecurityFilterChain chain(HttpSecurity http,UserRepository users,
+            @org.springframework.beans.factory.annotation.Value("${GWL_MONITOR_TOKEN:}") String token) throws Exception {
         var cookieFilter=new OncePerRequestFilter() {
             @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)
                     throws IOException,ServletException {
@@ -46,6 +47,9 @@ class SecurityRules {
                 .addFilterBefore(cookieFilter,AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(a->a
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET,"/actuator/prometheus","/actuator/health")
+                        .access((auth,ctx)->new org.springframework.security.authorization.AuthorizationDecision(
+                            Monitoring.allows(token,ctx.getRequest().getHeader("Authorization"))))
                         .requestMatchers("/api/admin/**","/api/reports","/api/reports/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET,"/","/assets/**","/api/me","/api/rankings","/api/recommendations","/api/users/*","/api/games",
                                 "/ws/danmaku/*/*","/api/works/*/danmaku","/api/works/*/compatibility","/api/users/*/social","/api/works/*/versions","/api/works/*/comments","/list","/preview/*","/download/*").permitAll()

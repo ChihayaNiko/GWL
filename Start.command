@@ -5,6 +5,9 @@ export PATH="$PWD/.local/apache-maven-3.9.9/bin:/opt/homebrew/opt/openjdk@21/bin
 source scripts/java21.sh
 bash scripts/mysql.sh
 source .local/env
+if [[ -f .local/obs/token && -z "${GWL_MONITOR_TOKEN:-}" ]]; then
+  export GWL_MONITOR_TOKEN="$(cat .local/obs/token)"
+fi
 jar=target/workshop-0.9.0.jar
 if [[ ! -f "$jar" || -n "$(find src pom.xml frontend/src frontend/index.html frontend/package*.json frontend/vite.config.ts frontend/tsconfig.json scripts/build.sh -newer "$jar" -print -quit)" ]]; then
   bash scripts/build.sh

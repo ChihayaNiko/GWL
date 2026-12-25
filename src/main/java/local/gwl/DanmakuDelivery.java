@@ -1,5 +1,6 @@
 package local.gwl;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,9 +55,11 @@ class DanmakuDelivery {
     private final ObjectMapper json;
     private final LiveRooms rooms;
     private final String topic;
+    private final MeterRegistry meters;
 
     DanmakuDelivery(JdbcTemplate db,StringRedisTemplate redis,KafkaTemplate<String,String> kafka,
-                    ObjectMapper json,LiveRooms rooms,@Value("${gwl.live.topic}") String topic) {
+                    ObjectMapper json,LiveRooms rooms,@Value("${gwl.live.topic}") String topic,MeterRegistry meters) {
+        this.meters=meters;
         this.db=db; this.redis=redis; this.kafka=kafka; this.json=json; this.rooms=rooms; this.topic=topic;
     }
 
@@ -80,7 +83,15 @@ class DanmakuDelivery {
             }
         }
         if(!valid.isEmpty()) deliver(route,valid,failed);
-        if(!failed.isEmpty()) publish(failed);
+        if(!failed.isEmpty()) {
+            publish(failed);
+            meters.counter("gwl.dead.confirmed","route",route).increment(failed.size());
+        }
+        if(!batch.isEmpty()) {
+            long timestamp=batch.getFirst().timestamp();
+            if(timestamp>0) meters.timer("gwl.batch.age","route",route)
+                .record(Math.max(0,System.currentTimeMillis()-timestamp),TimeUnit.MILLISECONDS);
+        }
     }
 
     private void deliver(String route,List<Entry> entries,List<DeadLetter> failed) {

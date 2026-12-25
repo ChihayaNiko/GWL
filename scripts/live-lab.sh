@@ -8,6 +8,9 @@ for port in 8766 8767 8768; do
 done
 bash scripts/mysql.sh
 source .local/env
+if [[ -f .local/obs/token && -z "${GWL_MONITOR_TOKEN:-}" ]]; then
+  export GWL_MONITOR_TOKEN="$(cat .local/obs/token)"
+fi
 bash scripts/live-infra.sh
 jar=target/workshop-0.9.0.jar
 if [[ ! -f "$jar" || -n "$(find src pom.xml frontend/src frontend/index.html frontend/package*.json frontend/vite.config.ts scripts/build.sh -newer "$jar" -print -quit)" ]]; then bash scripts/build.sh; fi

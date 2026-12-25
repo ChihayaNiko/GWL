@@ -1,0 +1,47 @@
+groups:
+  - name: gwl
+    rules:
+      - alert: GwlTargetDown
+        expr: up{job="gwl"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: "实例 {{ $labels.instance }} 无法抓取，请检查进程、端口和令牌"}
+      - alert: GwlDependencyDown
+        expr: min(gwl_mysql_up) == 0 or min(gwl_redis_up) == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: "MySQL 或 Redis 采样失败，请检查连接和权限"}
+      - alert: GwlHttpErrors
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5..",uri!~"/actuator.*|/assets/.*"}[2m])) / sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*|/assets/.*"}[2m])) > 0.05
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "业务请求 5xx 比例持续超过 5%"}
+      - alert: GwlPoolWaiting
+        expr: hikaricp_connections_pending > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "实例 {{ $labels.instance }} 持续等待数据库连接"}
+      - alert: GwlCacheDegraded
+        expr: gwl_cache_redis_circuit_open == 1
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: "正文缓存持续熔断"}
+      - alert: GwlConsumerLag
+        expr: max by(client_id)(kafka_consumer_fetch_manager_records_lag_max) > 1000
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "消费者 {{ $labels.client_id }} 读取积压超过 1000"}
+      - alert: GwlRecoveryDelayed
+        expr: max(gwl_recovery_overdue_seconds) > 60
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: "存在到期超过一分钟仍未执行的补偿任务"}
+      - alert: GwlRecoveryParked
+        expr: max(gwl_recovery_tasks{state="parked"}) > 0
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: "请在管理后台查看人工补偿任务"}
+      - alert: GwlSocketLoss
+        expr: sum(increase(gwl_socket_dropped_total[1m])) + sum(increase(gwl_socket_send_errors_total[1m])) > 0
+        labels: {severity: warning}
+        annotations: {summary: "最近一分钟发生弹幕丢弃或写出错误"}

@@ -33,13 +33,15 @@ class DanmakuRecoveryTest {
     final JdbcTemplate db=mock(JdbcTemplate.class);
     final ObjectMapper mapper=new ObjectMapper();
     final StringRedisTemplate redis=mock(StringRedisTemplate.class);
-    final DanmakuDelivery delivery=new DanmakuDelivery(db,redis,kafka,mapper,mock(LiveRooms.class),"test");
+    final io.micrometer.core.instrument.MeterRegistry meters=new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+    final DanmakuDelivery delivery=new DanmakuDelivery(db,redis,kafka,mapper,mock(LiveRooms.class),"test",meters);
 
     @Test void failedDeadLetterPublishMustEscapeListener() {
         when(kafka.send(eq("test.dead"),anyString(),anyString()))
             .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("offline")));
         assertThrows(IllegalStateException.class,()->delivery.history(List.of(record("{"))));
         verifyNoInteractions(db);
+        assertEquals(0,meters.find("gwl.dead.confirmed").counters().size());
     }
 
     @Test void transientDatabaseFailureRetriesBeforeDeadLettering() {
@@ -55,6 +57,7 @@ class DanmakuRecoveryTest {
             .thenThrow(new DataAccessResourceFailureException("offline"));
         when(kafka.send(eq("test.dead"),anyString(),anyString())).thenReturn(CompletableFuture.completedFuture(null));
         delivery.broadcast(List.of(record(raw)));
+        assertEquals(1,meters.get("gwl.dead.confirmed").tag("route","broadcast").counter().count());
         verify(redis,times(3)).executePipelined(any(org.springframework.data.redis.core.RedisCallback.class));
         verify(kafka).send(eq("test.dead"),anyString(),contains("broadcast"));
         verifyNoInteractions(db);

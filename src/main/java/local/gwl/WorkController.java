@@ -1,5 +1,6 @@
 package local.gwl;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,12 +17,15 @@ import org.springframework.web.server.ResponseStatusException;
 class WorkController {
     private final WorkService service;
     private final Semaphore reads;
+    private final MeterRegistry meters;
     private final StoryCache cache;
-    WorkController(WorkService service,StoryCache cache,@Value("${gwl.traffic.concurrency:4}") int slots) {
+    WorkController(WorkService service,StoryCache cache,@Value("${gwl.traffic.concurrency:4}") int slots,MeterRegistry meters) {
+        this.meters=meters;
         if(slots<1) throw new IllegalArgumentException("gwl.traffic.concurrency must be positive");
         this.service=service;
         this.cache=cache;
         this.reads=new Semaphore(slots,true);
+        meters.gauge("gwl.read.waiting",reads,Semaphore::getQueueLength);
     }
 
     private String key(HttpServletRequest req,boolean download) {
@@ -53,6 +57,7 @@ class WorkController {
             data=service.read(id,download,version,requestId);
         }
         finally { reads.release(); }
+        meters.counter("gwl.read.success","action",action).increment();
         if(!download) return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(data);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header("Content-Disposition","attachment; filename=\"story-"+id+".gwl\"").body(data);
