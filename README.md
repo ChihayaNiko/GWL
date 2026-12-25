@@ -2,6 +2,11 @@
 
 玩家在本机运行游戏，工坊负责分享无素材的剧情。网站只监听 127.0.0.1，不扫描游戏目录，也不会自动上传文件。
 
+## Docker 本机部署
+
+- 运行 `bash scripts/docker.sh up`，访问 [容器版工坊](http://localhost:18765/) 和 [容器版监控](http://127.0.0.1:13001/d/gwl-overview/)。
+- [部署、更新、端口及持久化说明](docs/docker.md)包括三实例 Nginx 网关、独立中间件与监控。容器版支持网页预览和下载后手动回放。
+
 ## 本机全链路指标监控
 
 - [启动与排障](docs/monitoring.md)覆盖主站和三节点实验。首次运行先执行 `bash scripts/monitor.sh init`，再启动工坊，另开终端执行 `bash scripts/monitor.sh main`。

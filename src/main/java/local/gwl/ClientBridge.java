@@ -14,6 +14,8 @@ import static org.springframework.http.HttpStatus.*;
 @RestController
 @RequestMapping("/api/works/{id}")
 class ClientBridge {
+    @org.springframework.beans.factory.annotation.Value("${gwl.bridge.enabled:true}")
+    private boolean bridgeEnabled;
     private final StoryCache cache;
     private static final URI PLAYER=URI.create("http://127.0.0.1:4173/api/reading");
     ClientBridge(StoryCache cache) { this.cache=cache; }
@@ -29,6 +31,7 @@ class ClientBridge {
         result.put("bytes",data.bytes().length);
         result.put("lines",data.story().get("turns").size());
         result.put("compatible",true);
+        result.put("bridgeEnabled",bridgeEnabled);
         result.put("reason","GWL v1 分享剧情，可只读回放，无需原作。尚未连接本机客户端。");
         return result;
     }
@@ -68,6 +71,7 @@ class ClientBridge {
 
     @PostMapping("/client")
     Map<String,Object> play(@PathVariable long id,HttpServletRequest req) throws IOException {
+        if(!bridgeEnabled) throw new ResponseStatusException(SERVICE_UNAVAILABLE,"容器模式请下载后在本机打开");
         var version=Api.body(req,"version").get("version");
         Story.check(version.isInt(),"请指定作品版本");
         Snapshot data=cache.read(id,version.intValue());

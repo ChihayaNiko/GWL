@@ -8,6 +8,7 @@ import type { Story } from "./story";
 import Landscape from "./Landscape.vue";
 interface Compatibility {
   compatible: boolean;
+  bridgeEnabled?: boolean;
   reason: string;
   lines: number;
   bytes: number;
@@ -102,6 +103,7 @@ function step(amount: number) {
       </div>
       <button
         class="primary"
+        v-if="info?.bridgeEnabled !== false"
         @click="open"
         :disabled="busy || !info?.compatible"
       >
@@ -109,7 +111,10 @@ function step(amount: number) {
       </button>
     </div>
     <p v-if="info && !info.compatible">{{ info.reason }}</p>
-    <p class="muted">
+    <p v-if="info?.bridgeEnabled === false" class="muted">
+      容器版支持网页预览。要在本机回放，请下载剧情后用 GalWithoutLimit 打开。
+    </p>
+    <p v-else class="muted">
       兼容性检查不连接客户端。点击后仅把选中的剧情发送到本机
       GalWithoutLimit（127.0.0.1:4173），在此只读回放。无需原作，不写入存档。
     </p>

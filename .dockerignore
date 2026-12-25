@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!pom.xml
+!example.gwl
+!src/
+!src/**
+!frontend/
+!frontend/package*.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/src/**
+!frontend/tests/
+!frontend/tests/**
+!target/
+!target/workshop-0.9.0.jar

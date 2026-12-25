@@ -4,33 +4,42 @@ from pathlib import Path
 import sys
 
 base = Path(__file__).resolve().parent
-out = base.parent/'.local/obs'
+container = sys.argv[1] == 'docker'
+out = base.parent/('.local/compose' if container else '.local/obs')
 lab = sys.argv[1] == 'lab'
-ports = [8766,8767,8768] if lab else [8765]
+ports = [8766,8767,8768] if lab or container else [8765]
 targets = ['127.0.0.1:'+str(p) for p in ports]
+prom = out/'prom' if container else out
+prom.mkdir(parents=True,exist_ok=True)
+if container:
+    targets = [f'app{i}:18765' for i in range(1,4)]
+rules = '/etc/gwl/alerts.yml' if container else str(base/'alerts.yml')
+token = '/etc/gwl/token' if container else str(out/'token')
+boards = '/etc/gwl' if container else str(out/'dashboards')
+datasource = 'http://prometheus:9090' if container else 'http://127.0.0.1:19090'
 for name in ['dashboards','provisioning/dashboards','provisioning/datasources',
              'provisioning/plugins','provisioning/alerting','plugins','logs']:
     (out/name).mkdir(parents=True,exist_ok=True)
-(out/'prometheus.yml').write_text(f'''global:
+(prom/'prometheus.yml').write_text(f'''global:
   scrape_interval: 5s
   evaluation_interval: 5s
-rule_files: [{json.dumps(str(base/'alerts.yml'))}]
+rule_files: [{json.dumps(rules)}]
 scrape_configs:
   - job_name: gwl
     scrape_timeout: 4s
     metrics_path: /actuator/prometheus
     authorization:
-      credentials_file: {json.dumps(str(out/'token'))}
+      credentials_file: {json.dumps(token)}
     static_configs:
       - targets: {json.dumps(targets)}
 ''')
-(out/'provisioning/datasources/gwl.yaml').write_text('''apiVersion: 1
+(out/'provisioning/datasources/gwl.yaml').write_text(f'''apiVersion: 1
 datasources:
   - name: GWL Prometheus
     uid: gwl-prom
     type: prometheus
     access: proxy
-    url: http://127.0.0.1:19090
+    url: {datasource}
     isDefault: true
     editable: false
     jsonData:
@@ -43,7 +52,7 @@ providers:
     type: file
     disableDeletion: true
     options:
-      path: {json.dumps(str(out/'dashboards'))}
+      path: {json.dumps(boards)}
 ''')
 panels=[]
 y=0
